@@ -14,6 +14,7 @@ const { missedWelcomes, autoDirty, markDirty } = require('../lib/watch');
 //   {pin, action:'room_status', room, status, note}   status: clean | dirty | maintenance
 //   {pin, action:'checkout', reference}            -> guest has left (early or on time)
 //   {pin, action:'late', reference, on:true|false} -> guest still in the room after noon (or undo)
+//   {pin, action:'extend', reference, nights, paid}  -> current guest stays longer: check-out moves later by 1-14 nights
 //   {pin, action:'card', reference}               -> full details for the printed registration card (logged)
 //   {pin, action:'printed', reference}            -> marks the card as printed (hard copy filed)
 //   {pin, action:'nin', reference}                -> admin only, reveals the full NIN (logged)
@@ -37,7 +38,7 @@ module.exports = async (req, res) => {
     if (!process.env.ADMIN_PIN && !process.env.STAFF_PIN && !process.env.ADMIN_SECRET) throw bad('Staff login is not set up yet', 503);
     const user = await authenticate(req, b.pin);
     // what each action needs; the CEO role is read-only (view), a receptionist books and prints, a supervisor can cancel any walk-in, a manager sees NINs
-    const NEED = { login: 'view', ping: 'view', logout: 'view', overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', card: 'print', printed: 'print', nin: 'nin' };
+    const NEED = { login: 'view', ping: 'view', logout: 'view', overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', card: 'print', printed: 'print', nin: 'nin' };
     if (NEED[b.action] && !can(user, NEED[b.action])) throw bad('Your role is view-only for this. Ask a manager or the admin.', 403);
     const admin = can(user, 'cancel_any');
     const track = user.role !== 'ceo';   // executives are not clocked in as a shift
@@ -184,6 +185,39 @@ module.exports = async (req, res) => {
       await logAction(user, b.action === 'checkout' ? 'checked out' : (b.on === false ? 'late stay cleared' : 'late stay'), `${ref}: ${bk.guest_name}, ${ROOMS[bk.room] ? ROOMS[bk.room].name : bk.room}`);
       if (b.action === 'checkout') await markDirty(bk.room, user.name, 'Guest checked out');   // the apartment now needs cleaning
       return json(res, 200, { ok: true });
+    }
+
+    if (b.action === 'extend') {
+      // the guest in the apartment asks to stay longer: the check-out date moves later, at the rate already on the booking
+      const ref = clean(b.reference, 40), enc = encodeURIComponent(ref);
+      const n = parseInt(b.nights, 10);
+      if (!(n >= 1 && n <= 14)) throw bad('Choose between 1 and 14 extra nights. For longer, ask a manager.');
+      const paid = ['cash', 'transfer', 'pos', 'unpaid'].includes(b.paid) ? b.paid : 'cash';
+      const f = await sb(`bookings?select=reference,guest_name,room,check_in,check_out,nights,rate,total,status,special_requests,checked_out_at&reference=eq.${enc}&limit=1`);
+      const bk = f.ok && f.data && f.data[0];
+      if (!bk || bk.status !== 'confirmed') throw bad('Booking not found', 404);
+      if (bk.checked_out_at) throw bad('This guest is already checked out. Make a new walk-in booking instead.');
+      const T = today();
+      if (bk.check_in > T) throw bad('This guest has not arrived yet. To change dates before arrival, ask the admin.');
+      const nc = new Date(Date.parse(bk.check_out + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+      if (nc <= T) throw bad('The new check-out date must be after today. Choose more nights.');
+      // is the apartment free for the extra nights? (online, walk-in and Airbnb/Booking.com bookings are all in this table)
+      const nowIso = new Date().toISOString();
+      const clash = await sb(`bookings?select=guest_name,check_in,check_out&room=eq.${encodeURIComponent(bk.room)}&reference=neq.${enc}&check_in=lt.${nc}&check_out=gt.${bk.check_out}&or=(status.eq.confirmed,and(status.eq.pending,hold_expires_at.gt.${nowIso}))&order=check_in&limit=1`);
+      if (clash.ok && clash.data && clash.data[0]) {
+        const c = clash.data[0];
+        throw bad(`${ROOMS[bk.room] ? ROOMS[bk.room].name : bk.room} is booked from ${fd(c.check_in)}, so the guest can stay until ${fd(c.check_in)} at most. Choose fewer nights.`, 409);
+      }
+      const extra = n * bk.rate;
+      const note = `EXTENDED +${n} night${n > 1 ? 's' : ''} (to ${nc}) by ${user.name} on ${T}. Extra ${naira(extra)}, payment: ${paid}.`;
+      const body = { check_out: nc, nights: bk.nights + n, total: bk.total + extra, late_stay: false, special_requests: ((bk.special_requests ? bk.special_requests + '\n' : '') + note).slice(0, 900) };
+      let r = await sb(`bookings?reference=eq.${enc}&status=eq.confirmed`, { method: 'PATCH', prefer: 'return=minimal', body });
+      if (r.status === 400) { delete body.late_stay; r = await sb(`bookings?reference=eq.${enc}&status=eq.confirmed`, { method: 'PATCH', prefer: 'return=minimal', body }); }   // late_stay column not added yet
+      if (r.status === 409) throw bad('Those extra nights are already booked by someone else. Choose fewer nights.', 409);
+      if (!r.ok) { console.error('extend', r.status, JSON.stringify(r.data).slice(0, 200)); throw new Error('extend failed'); }
+      await logAction(user, 'stay extended', `${ref}: ${bk.guest_name}, ${ROOMS[bk.room] ? ROOMS[bk.room].name : bk.room}, ${bk.check_out} -> ${nc} (+${n}), ${naira(extra)}, ${paid}`);
+      try { await alertOwner(`Stay EXTENDED: ${ROOMS[bk.room] ? ROOMS[bk.room].name : bk.room} to ${nc}`, `${user.name} extended ${bk.guest_name}'s stay in ${ROOMS[bk.room] ? ROOMS[bk.room].name : bk.room} by ${n} night${n > 1 ? 's' : ''}. New check-out: ${fd(nc)} by 12:00 noon. Extra ${naira(extra)} (${paid}). Reference ${ref}. The calendar on the website and on Airbnb is updated.`); } catch (e) { /* email is a bonus */ }
+      return json(res, 200, { ok: true, checkOut: nc, nights: bk.nights + n, extra, total: bk.total + extra });
     }
 
     if (b.action === 'card') {
