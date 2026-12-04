@@ -128,6 +128,7 @@ h2.t{font-size:23px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 18px}
 <h6>Help &amp; tools</h6>
 <button class='nv' data-p='guide'><svg class='i'><use href='#i-book'/></svg>Front desk guide</button>
 <a class='nv' href='card.html' target='_blank' rel='noopener'><svg class='i'><use href='#i-key'/></svg>Welcome card &amp; Wi-Fi</a>
+<a class='nv' id='barNav' href='bar.html' style='display:none'><svg class='i'><use href='#i-list'/></svg>Bar (drinks &amp; snacks)</a>
 <div id='adminNav' style='display:none'><h6>Admin only</h6>
 <button class='nv' data-p='ana'><svg class='i'><use href='#i-chart'/></svg>Analytics</button>
 <button class='nv' data-p='stf'><svg class='i'><use href='#i-users'/></svg>Staff accounts</button>
@@ -302,6 +303,7 @@ async function load(first){
  catch(e){if(e.status===403||first){PIN='';try{sessionStorage.removeItem('pa_pin')}catch(x){}$('lg').style.display='flex';$('lge').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}else toast(e.message)}}
 function applyRole(){const show=(p,on)=>{const e=document.querySelector(".nv[data-p='"+p+"']");if(e)e.style.display=on?'':'none'};
  show('ana',can('analytics'));show('stf',can('staff_view'));show('act',can('activity'));show('chn',isAdmin());show('new',can('book'));
+ $('barNav').style.display=can('bar')?'flex':'none';
  $('adminNav').style.display=(can('analytics')||can('staff_view')||can('activity'))?'block':'none';
  const h=document.querySelector('#adminNav h6');if(h)h.textContent=isAdmin()?'Admin only':'Management';
  const r=$('rl');r.textContent=(ROLEN[ME.role]||'Staff')+(ME.role==='receptionist'&&ME.shift&&ME.shift!=='any'?' - '+ME.shift:'')+(ME.role==='ceo'?' (view only)':'');r.className='rl'+(isAdmin()?'':' st');$('avc').textContent=(ME.name||'F').trim().charAt(0).toUpperCase()}

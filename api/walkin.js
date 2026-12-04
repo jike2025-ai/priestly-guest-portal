@@ -1,6 +1,7 @@
 const { cors, json, bad, sb, ROOMS, roomsView, today, quote, crypto, alertOwner, fd, naira } = require('../lib/core');
 const { authenticate, logAction, can, capsOf } = require('../lib/staff');
 const { missedWelcomes, autoDirty, markDirty } = require('../lib/watch');
+const bar = require('../lib/bar');
 
 // POST /api/walkin  (staff page: receptionists and admin, PIN only)
 //   {pin, action:'login'}                         -> {role, name, shiftId}   (starts a tracked shift)
@@ -40,6 +41,7 @@ module.exports = async (req, res) => {
     // what each action needs; the CEO role is read-only (view), a receptionist books and prints, a supervisor can cancel any walk-in, a manager sees NINs
     const NEED = { login: 'view', ping: 'view', logout: 'view', overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', card: 'print', printed: 'print', nin: 'nin' };
     if (NEED[b.action] && !can(user, NEED[b.action])) throw bad('Your role is view-only for this. Ask a manager or the admin.', 403);
+    if (/^bar_/.test(String(b.action || ''))) return json(res, 200, await bar.handle(b, user));   // bar point of sale (lib/bar.js)
     const admin = can(user, 'cancel_any');
     const track = user.role !== 'ceo';   // executives are not clocked in as a shift
 
