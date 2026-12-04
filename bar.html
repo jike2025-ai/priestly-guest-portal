@@ -50,8 +50,8 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 .rq{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:8px}.rq .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rq input{border:1px solid var(--ln);border-radius:10px;padding:9px 10px;width:90px}
 @media(max-width:860px){#vt{grid-template-columns:1fr}.ord{position:static;order:-1}}
 </style></head><body>
-<div id='lg'><div class='bx'><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div class='mg' id='lge'></div></div></div>
-<header class='top'><div><b>Bar</b><small id='who'></small></div><div class='sp'><button class='btn sm' id='bk' hidden>&lsaquo; All tabs</button><button class='btn sm' id='mnb' hidden>Edit menu</button><button class='btn sm' id='prb'>Printer</button><a class='btn sm' href='staff.html' style='text-decoration:none;color:inherit;display:inline-flex;align-items:center'>Staff page</a><button class='btn sm' id='lo'>Sign out</button></div></header>
+<div id='lg'><div class='bx'><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp' hidden><div style='font-weight:700;margin:6px 0 8px'>Which shift are you on?</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn p' data-sh='morning' style='padding:16px 8px'>Morning shift</button><button class='btn p' data-sh='evening' style='padding:16px 8px'>Evening shift</button></div></div><div class='mg' id='lge'></div></div></div>
+<header class='top'><div><b>Bar</b><small id='who'></small></div><div class='sp'><button class='btn sm' id='bk' hidden>&lsaquo; All tabs</button><button class='btn sm' id='mnb' hidden>Edit menu</button><button class='btn sm' id='prb'>Printer</button><a class='btn sm' id='stl' href='staff.html' style='text-decoration:none;color:inherit;display:inline-flex;align-items:center'>Staff page</a><button class='btn sm' id='lo'>Sign out</button></div></header>
 <main>
 <div class='nv2' id='nv'></div>
 <section id='va'>
@@ -65,7 +65,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <section id='vq' hidden><div id='rql'></div></section>
 <section id='vt' hidden>
  <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search drinks and food' autocomplete='off'><div class='items' id='its'></div>
-  <p style='margin:12px 0 0'><label style='font-size:13.5px'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
+  <p style='margin:12px 0 0'><label style='font-size:13.5px' id='finl'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
  <div class='ord'><h2 id='ot'></h2><div class='s' id='os'></div><div id='ol'></div><div class='tot'><span>Total</span><span id='otot'></span></div>
   <div class='acts'><button class='btn p' id='snd'>Send to bar</button><button class='btn g' id='pay'>Take payment</button><button class='btn d' id='vd' hidden>Void tab</button></div></div>
 </section>
@@ -75,12 +75,13 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <script>
 const API=(window.PA_CONFIG||{}).API||'',$=id=>document.getElementById(id);
 let PIN='';try{PIN=sessionStorage.getItem('pa_pin')||''}catch(e){}
+let SHID='';try{SHID=(JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftId)||''}catch(e){}
 let VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
 const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm=s=>new Date(s).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
 function toast(m){const t=$('ts');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3800)}
-async function call(o){let r;try{r=await fetch(API+'/api/walkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:PIN},o))})}catch(e){throw new Error('Cannot reach the server. Check the internet and try again.')}
+async function call(o){let r;try{r=await fetch(API+'/api/walkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:PIN,shiftId:SHID},o))})}catch(e){throw new Error('Cannot reach the server. Check the internet and try again.')}
  const j=await r.json().catch(()=>({}));if(!r.ok){const er=new Error(j.error||'Something went wrong');er.status=r.status;throw er}return j}
 const modal=h=>{$('md').innerHTML=h;$('ov').classList.add('on')},closeM=()=>$('ov').classList.remove('on');
 $('ov').onclick=e=>{if(e.target===$('ov'))closeM()};
@@ -150,7 +151,7 @@ function draw(){const inTab=!!CUR;$('nv').hidden=inTab;$('vt').hidden=!inTab;$('
 const pend=()=>REQS.filter(r=>r.status==='pending');
 function drawNav(){const v=[['home','Tabs'],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}
  $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}</button>`).join('');
- $('mnb').hidden=!ME.manage}
+ $('stl').hidden=ME.role==='bartender'||ME.role==='waiter';$('finl').parentNode.hidden=!ME.pay;$('mnb').hidden=!ME.manage}
 $('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;draw()}};
 function drawHome(){const by=SUM.by||{};$('sum').innerHTML=`<div><small>Sales today</small><b>${naira(SUM.total)}</b></div><div><small>Tabs paid</small><b>${SUM.count}</b></div><div><small>Cash</small><b>${naira(by.cash)}</b></div><div><small>Transfer</small><b>${naira(by.transfer)}</b></div><div><small>POS</small><b>${naira(by.pos)}</b></div>`;
  $('tabs').innerHTML=TABS.length?TABS.map(t=>`<button class='tb' data-t='${t.id}'><b>${esc(t.label)}</b><small>${t.table_label?'Table '+esc(t.table_label)+' - ':''}${(t.lines||[]).reduce((n,l)=>n+l.qty,0)} item(s) - opened ${tm(t.opened_at)}</small><span class='t'>${naira(t.total)}</span></button>`).join(''):`<div class='em' style='grid-column:1/-1'>No open tabs. Type a name above and press Open tab.</div>`;
@@ -172,7 +173,7 @@ function drawTab(){const secs=['Bar','Food'];$('sg').innerHTML=secs.map(s=>`<but
  drawOrder()}
 function drawOrder(){const t=CUR;if(!t)return;$('ot').textContent=t.label;$('os').textContent=(t.table_label?'Table '+t.table_label+' - ':'')+'opened '+tm(t.opened_at)+' by '+(t.opened_by||'');
  const L=t.lines||[];$('ol').innerHTML=L.length?L.map(l=>`<div class='ln'><b>${esc(l.name)}${l.printed?"<span class='pr'>SENT</span>":''}</b><span class='a'>${naira(l.price*l.qty)}</span><div class='c'><button data-m='${l.id}' data-i='${l.item}'>&minus;</button><span>${l.qty}</span><button data-p='${l.id}' data-i='${l.item}'>+</button><small style='color:var(--mu)'>${naira(l.price)} each</small></div></div>`).join(''):`<div class='em' style='margin:6px 0'>Tap items on the menu to add them.</div>`;
- const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed);$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor}
+ const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed);$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').hidden=!ME.pay;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor}
 $('sg').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sec=b.dataset.s;cat='';$('q').value='';drawTab()}};
 $('cg').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;$('q').value='';drawTab()}};
 $('q').oninput=drawTab;$('fin').onchange=drawTab;
@@ -220,7 +221,7 @@ function drawStock(){const q=($('sq').value||'').trim().toLowerCase();let L=ITEM
  let h='';if(!STOCKON)h+=`<div class='em' style='margin-bottom:10px'>Stock counting is not switched on yet. Ask the developer to run supabase/migration-bar-stock.sql.</div>`;
  byCat(L).forEach(g=>{h+=`<div class='cat'><h4>${esc(g.name)}<small>${g.section==='Bar'?'Drinks':'Food'}</small></h4>`+g.items.map(i=>{const pr=pendFor(i.id);
   return `<div class='sr2'><div class='n'><b>${esc(i.name)}</b><small>${stBadge(i)}${pr?` &nbsp;Refill of ${pr.qty} requested by ${esc(pr.requested_by)}`:''}</small></div><div class='nums'><span><b>${i.track?i.bar_qty:'-'}</b><small>at bar</small></span></div>
-  <div class='ac'>${i.track&&!pr?`<button class='btn sm p' data-rq='${i.id}'>Request refill</button>`:''}${ME.store?`<button class='btn sm' data-bc='${i.id}'>Count bar</button>`:''}</div></div>`}).join('')+`</div>`});
+  <div class='ac'>${i.track&&!pr&&ME.pay?`<button class='btn sm p' data-rq='${i.id}'>Request refill</button>`:''}${ME.store?`<button class='btn sm' data-bc='${i.id}'>Count bar</button>`:''}</div></div>`}).join('')+`</div>`});
  if(mine.length)h+=`<h3>Recent answers</h3>`+mine.map(r=>`<div class='rc'><span><b>${esc(r.item_name)}</b> - ${r.status==='approved'?'approved '+r.qty_approved+' for the bar':'declined'}<small>${esc(r.resolved_by||'')}${r.response?': '+esc(r.response):''}</small></span></div>`).join('');
  $('sl').innerHTML=h||`<div class='em'>No items found.</div>`}
 $('sq').oninput=drawStock;
@@ -276,9 +277,14 @@ $('mnb').onclick=menuModal;
 
 /* ================= sign in ================= */
 async function start(){try{await load()}catch(e){if(e.status===403||e.status===401){PIN='';try{sessionStorage.removeItem('pa_pin')}catch(x){}}$('lg').style.display='flex';$('lge').textContent=PIN?e.message:''}}
-$('lgo').onclick=async()=>{PIN=$('pin').value.trim();if(!PIN)return;$('lge').textContent='';try{await load();try{sessionStorage.setItem('pa_pin',PIN)}catch(e){}}catch(e){PIN='';$('lge').textContent=e.message}};
+async function signIn(st){$('lge').textContent='';try{const j=await call({action:'login',shiftType:st||undefined});
+  if(j.needShift){$('shp').hidden=false;$('lge').textContent='Hello '+j.name+'. Please choose your shift to continue.';return}
+  SHID=j.shiftId||'';try{sessionStorage.setItem('pa_pin',PIN);sessionStorage.setItem('pa_me',JSON.stringify({role:j.role,name:j.name,caps:j.caps||[],shift:j.shift||'',shiftType:j.shiftType||'',shiftId:SHID}))}catch(e){}
+  $('shp').hidden=true;await load()}catch(e){PIN='';SHID='';$('shp').hidden=true;$('lge').textContent=e.message}}
+$('lgo').onclick=()=>{PIN=$('pin').value.trim();if(!PIN)return;signIn('')};
+$('shp').onclick=e=>{const b=e.target.closest('[data-sh]');if(b)signIn(b.dataset.sh)};
 $('pin').onkeydown=e=>{if(e.key==='Enter')$('lgo').click()};
-$('lo').onclick=()=>{PIN='';try{sessionStorage.removeItem('pa_pin')}catch(e){}CUR=null;$('lg').style.display='flex';$('pin').value=''};
+$('lo').onclick=async()=>{try{await call({action:'logout'})}catch(e){}PIN='';SHID='';try{sessionStorage.removeItem('pa_pin');sessionStorage.removeItem('pa_me')}catch(e){}CUR=null;$('lg').style.display='flex';$('pin').value=''};
 if(PIN)start();else $('lg').style.display='flex';
 setInterval(()=>{if(PIN&&!CUR&&!busy&&!$('ov').classList.contains('on'))load().catch(()=>{})},30000);
 </script>

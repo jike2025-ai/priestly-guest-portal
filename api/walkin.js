@@ -1,5 +1,5 @@
 const { cors, json, bad, sb, ROOMS, roomsView, today, quote, crypto, alertOwner, fd, naira } = require('../lib/core');
-const { authenticate, logAction, can, capsOf } = require('../lib/staff');
+const { authenticate, logAction, can, capsOf, SHIFT_ROLES } = require('../lib/staff');
 const { missedWelcomes, autoDirty, markDirty } = require('../lib/watch');
 const bar = require('../lib/bar');
 
@@ -39,19 +39,32 @@ module.exports = async (req, res) => {
     if (!process.env.ADMIN_PIN && !process.env.STAFF_PIN && !process.env.ADMIN_SECRET) throw bad('Staff login is not set up yet', 503);
     const user = await authenticate(req, b.pin);
     // what each action needs; the CEO role is read-only (view), a receptionist books and prints, a supervisor can cancel any walk-in, a manager sees NINs
-    const NEED = { login: 'view', ping: 'view', logout: 'view', overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', card: 'print', printed: 'print', nin: 'nin' };
+    const NEED = { overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', card: 'print', printed: 'print', nin: 'nin' };
+    if (['login', 'ping', 'logout'].includes(b.action) && !(can(user, 'view') || can(user, 'bar') || can(user, 'bar_order'))) throw bad('Your role cannot sign in here.', 403);
     if (NEED[b.action] && !can(user, NEED[b.action])) throw bad('Your role is view-only for this. Ask a manager or the admin.', 403);
-    if (/^bar_/.test(String(b.action || ''))) return json(res, 200, await bar.handle(b, user));   // bar point of sale (lib/bar.js)
+    if (/^bar_/.test(String(b.action || ''))) {
+      const sid0 = String(b.shiftId || '');
+      if (b.action === 'bar_load' && /^[0-9a-f-]{36}$/.test(sid0)) await sb(`staff_shifts?id=eq.${sid0}&ended_at=is.null`, { method: 'PATCH', prefer: 'return=minimal', body: { last_seen: new Date().toISOString() } }).catch(() => {});
+      return json(res, 200, await bar.handle(b, user));
+    }   // bar point of sale (lib/bar.js)
     const admin = can(user, 'cancel_any');
     const track = user.role !== 'ceo';   // executives are not clocked in as a shift
 
     if (b.action === 'login') {
+      const needsShift = SHIFT_ROLES.includes(user.role);
+      const st = ['morning', 'evening'].includes(b.shiftType) ? b.shiftType : null;
+      if (needsShift && !st) return json(res, 200, { needShift: true, role: user.role, name: user.name });   // the page asks Morning or Evening, then signs in again
       let shiftId = null;
       try {
-        const r = !track ? { ok: false } : await sb('staff_shifts', { method: 'POST', prefer: 'return=representation', body: { staff_id: user.id, staff_name: user.name, role: user.role } });
-        if (r.ok && r.data && r.data[0]) shiftId = r.data[0].id;
+        if (track) {
+          const row = { staff_id: user.id, staff_name: user.name, role: user.role };
+          let r = await sb('staff_shifts', { method: 'POST', prefer: 'return=representation', body: st ? Object.assign({ shift_type: st }, row) : row });
+          if (!r.ok && st) r = await sb('staff_shifts', { method: 'POST', prefer: 'return=representation', body: row });   // shift_type column not added yet
+          if (r.ok && r.data && r.data[0]) shiftId = r.data[0].id;
+        }
       } catch (e) { /* tracking table not created yet: login still works */ }
-      return json(res, 200, { role: user.role, name: user.name, caps: capsOf(user), shift: user.shift || null, shiftId });
+      if (st) await logAction(user, 'signed in', st + ' shift');
+      return json(res, 200, { role: user.role, name: user.name, caps: capsOf(user), shift: user.shift || null, shiftType: st, shiftId });
     }
 
     if (b.action === 'ping' || b.action === 'logout') {

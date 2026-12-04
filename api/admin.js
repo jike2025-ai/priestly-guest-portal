@@ -86,7 +86,7 @@ module.exports = async (req, res) => {
       const s = await sb('staff_shifts?select=staff_id,started_at,last_seen,ended_at&order=started_at.desc&limit=500');
       const last = {};
       (s.ok ? s.data : []).forEach(x => { if (x.staff_id && !last[x.staff_id]) last[x.staff_id] = x; });
-      return json(res, 200, { staff: r.data.map(x => ({ ...x, role: ROLES.includes(x.role) ? x.role : 'receptionist', last: last[x.id] || null })), canManage: can(user, 'staff_manage'), roles: user.role === 'admin' ? ROLES : (can(user, 'staff_manage') ? ['receptionist', 'supervisor'] : []) });
+      return json(res, 200, { staff: r.data.map(x => ({ ...x, role: ROLES.includes(x.role) ? x.role : 'receptionist', last: last[x.id] || null })), canManage: can(user, 'staff_manage'), roles: user.role === 'admin' ? ROLES : (can(user, 'staff_manage') ? ['receptionist', 'supervisor', 'bartender', 'waiter'] : []) });
     }
 
     if (b.action === 'staff_add') {
@@ -131,7 +131,8 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === 'shifts') {
-      const r = await sb('staff_shifts?select=id,staff_name,role,started_at,last_seen,ended_at&order=started_at.desc&limit=300');
+      let r = await sb('staff_shifts?select=id,staff_name,role,shift_type,started_at,last_seen,ended_at&order=started_at.desc&limit=300');
+      if (!r.ok) r = await sb('staff_shifts?select=id,staff_name,role,started_at,last_seen,ended_at&order=started_at.desc&limit=300');   // shift_type column not added yet
       if (!r.ok) throw bad(SETUP, 503);
       const now = Date.now();
       return json(res, 200, { shifts: r.data.map(x => {
