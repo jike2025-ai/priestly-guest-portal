@@ -115,7 +115,7 @@ h2.t{font-size:23px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 18px}
 }
 </style></head><body>
 
-<div id='lg'><div class='bx'><img src='images/img-01.png' alt=''><h2>Staff booking system</h2><p>Priestly Apartments, Awka. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp' hidden style='margin-top:12px'><div style='font-weight:700;margin-bottom:8px'>Which shift are you on?</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn p' data-sh='morning' style='padding:16px 8px'>Morning shift</button><button class='btn p' data-sh='evening' style='padding:16px 8px'>Evening shift</button></div></div><div id='lge'></div></div></div>
+<div id='lg'><div class='bx'><img src='images/img-01.png' alt=''><h2>Staff booking system</h2><p>Priestly Apartments, Awka. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp' style='margin:12px 0'><div style='font-weight:700;margin-bottom:2px'>Your shift</div><div style='font-size:12.5px;color:#6b7280;margin-bottom:8px'>Receptionist, bartender and waiter: choose before you sign in.</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn' data-sh='morning' style='padding:14px 8px'>Morning shift</button><button class='btn' data-sh='evening' style='padding:14px 8px'>Evening shift</button></div></div><div id='lge'></div></div></div>
 
 <aside id='side'><div class='lg'><img src='images/img-01.png' alt=''><b>Priestly Apartments<small>Booking System</small></b></div>
 <div class='nvg'><h6>Front desk</h6>
@@ -575,14 +575,15 @@ async function saveBooking(print){$('nmsg').innerHTML='';const b1=$('go'),b2=$('
  if(print){printCard(c);call({action:'printed',reference:r.reference}).then(()=>load()).catch(()=>{})}}
  catch(e){$('nmsg').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}b1.disabled=b2.disabled=false}
 $('go').onclick=()=>saveBooking(true);$('go2').onclick=()=>saveBooking(false);
-async function signin(st){if(typeof st!=='string')st='';if(!st)PIN=$('pin').value.trim();$('lge').innerHTML='';if(!PIN)return;$('lgo').disabled=true;
+let SHC='';
+async function signin(){const st=SHC;PIN=$('pin').value.trim();$('lge').innerHTML='';if(!PIN)return;$('lgo').disabled=true;
  try{const j=await call({action:'login',shiftType:st||undefined});
-  if(j.needShift){$('shp').hidden=false;$('lge').innerHTML=`<div class='mg'>Hello ${esc(j.name)}. Please choose your shift to continue.</div>`;$('lgo').disabled=false;return}
+  if(j.needShift){PIN='';$('lge').innerHTML=`<div class='mg e'>Hello ${esc(j.name)}. Please tap Morning shift or Evening shift above, then press Sign in.</div>`;$('lgo').disabled=false;return}
   ME={role:j.role,name:j.name,caps:j.caps||[],shift:j.shift||'',shiftType:j.shiftType||'',shiftId:j.shiftId||''};saveMe();
   if(!can('view')){location.href='bar.html';return}   // bartenders and waiters only use the bar page
-  $('shp').hidden=true;await load(true)}
- catch(e){PIN='';$('shp').hidden=true;$('lge').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}$('lgo').disabled=false}
-$('shp').onclick=e=>{const b=e.target.closest('[data-sh]');if(b)signin(b.dataset.sh)};
+  await load(true)}
+ catch(e){PIN='';$('lge').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}$('lgo').disabled=false}
+$('shp').onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;SHC=b.dataset.sh;$('shp').querySelectorAll('[data-sh]').forEach(x=>{const on=x===b;x.style.background=on?'#f97316':'';x.style.color=on?'#fff':'';x.style.borderColor=on?'#f97316':''})};
 $('lgo').onclick=signin;$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')signin()});
 $('lo').onclick=async()=>{try{await call({action:'logout'})}catch(e){}PIN='';try{sessionStorage.removeItem('pa_pin');sessionStorage.removeItem('pa_me')}catch(e){}location.reload()};
 setInterval(()=>{if(PIN&&!document.hidden&&!$('dr').classList.contains('on'))load()},60000);

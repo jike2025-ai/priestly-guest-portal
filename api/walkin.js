@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
     if (b.action === 'login') {
       const needsShift = SHIFT_ROLES.includes(user.role);
       const st = ['morning', 'evening'].includes(b.shiftType) ? b.shiftType : null;
-      if (needsShift && !st) return json(res, 200, { needShift: true, role: user.role, name: user.name });   // the page asks Morning or Evening, then signs in again
+      if (needsShift && !st) return json(res, 200, { needShift: true, role: user.role, name: user.name });   // the sign-in page always shows the shift buttons; this is the reminder if none was chosen
       let shiftId = null;
       try {
         if (track) {

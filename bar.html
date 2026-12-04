@@ -50,7 +50,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 .rq{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:8px}.rq .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rq input{border:1px solid var(--ln);border-radius:10px;padding:9px 10px;width:90px}
 @media(max-width:860px){#vt{grid-template-columns:1fr}.ord{position:static;order:-1}}
 </style></head><body>
-<div id='lg'><div class='bx'><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp' hidden><div style='font-weight:700;margin:6px 0 8px'>Which shift are you on?</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn p' data-sh='morning' style='padding:16px 8px'>Morning shift</button><button class='btn p' data-sh='evening' style='padding:16px 8px'>Evening shift</button></div></div><div class='mg' id='lge'></div></div></div>
+<div id='lg'><div class='bx'><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp'><div style='font-weight:700;margin:6px 0 2px'>Your shift</div><div style='font-size:12.5px;color:var(--mu);margin-bottom:8px'>Receptionist, bartender and waiter: choose before you sign in.</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn' data-sh='morning' style='padding:14px 8px'>Morning shift</button><button class='btn' data-sh='evening' style='padding:14px 8px'>Evening shift</button></div></div><div class='mg' id='lge'></div></div></div>
 <header class='top'><div><b>Bar</b><small id='who'></small></div><div class='sp'><button class='btn sm' id='bk' hidden>&lsaquo; All tabs</button><button class='btn sm' id='mnb' hidden>Edit menu</button><button class='btn sm' id='prb'>Printer</button><a class='btn sm' id='stl' href='staff.html' style='text-decoration:none;color:inherit;display:inline-flex;align-items:center'>Staff page</a><button class='btn sm' id='lo'>Sign out</button></div></header>
 <main>
 <div class='nv2' id='nv'></div>
@@ -278,11 +278,11 @@ $('mnb').onclick=menuModal;
 /* ================= sign in ================= */
 async function start(){try{await load()}catch(e){if(e.status===403||e.status===401){PIN='';try{sessionStorage.removeItem('pa_pin')}catch(x){}}$('lg').style.display='flex';$('lge').textContent=PIN?e.message:''}}
 async function signIn(st){$('lge').textContent='';try{const j=await call({action:'login',shiftType:st||undefined});
-  if(j.needShift){$('shp').hidden=false;$('lge').textContent='Hello '+j.name+'. Please choose your shift to continue.';return}
+  if(j.needShift){PIN='';$('lge').textContent='Hello '+j.name+'. Please tap Morning shift or Evening shift above, then press Sign in.';return}
   SHID=j.shiftId||'';try{sessionStorage.setItem('pa_pin',PIN);sessionStorage.setItem('pa_me',JSON.stringify({role:j.role,name:j.name,caps:j.caps||[],shift:j.shift||'',shiftType:j.shiftType||'',shiftId:SHID}))}catch(e){}
-  $('shp').hidden=true;await load()}catch(e){PIN='';SHID='';$('shp').hidden=true;$('lge').textContent=e.message}}
-$('lgo').onclick=()=>{PIN=$('pin').value.trim();if(!PIN)return;signIn('')};
-$('shp').onclick=e=>{const b=e.target.closest('[data-sh]');if(b)signIn(b.dataset.sh)};
+  await load()}catch(e){PIN='';SHID='';$('lge').textContent=e.message}}
+let SHC='';$('lgo').onclick=()=>{PIN=$('pin').value.trim();if(!PIN)return;signIn(SHC)};
+$('shp').onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;SHC=b.dataset.sh;$('shp').querySelectorAll('[data-sh]').forEach(x=>{const on=x===b;x.style.background=on?'var(--or)':'';x.style.color=on?'#fff':'';x.style.borderColor=on?'var(--or)':''})};
 $('pin').onkeydown=e=>{if(e.key==='Enter')$('lgo').click()};
 $('lo').onclick=async()=>{try{await call({action:'logout'})}catch(e){}PIN='';SHID='';try{sessionStorage.removeItem('pa_pin');sessionStorage.removeItem('pa_me')}catch(e){}CUR=null;$('lg').style.display='flex';$('pin').value=''};
 if(PIN)start();else $('lg').style.display='flex';
