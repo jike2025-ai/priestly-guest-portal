@@ -68,7 +68,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
  <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search drinks and food' autocomplete='off'><div class='items' id='its'></div>
   <p style='margin:12px 0 0'><label style='font-size:13.5px' id='finl'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
  <div class='ord'><h2 id='ot'></h2><div class='s' id='os'></div><div id='ol'></div><div class='tot'><span>Total</span><span id='otot'></span></div>
-  <div class='acts'><button class='btn p' id='snd'>Send to bar</button><button class='btn g' id='pay'>Take payment</button><button class='btn d' id='vd' hidden>Void tab</button></div></div>
+  <div class='acts'><button class='btn p' id='snd'>Send to bar</button><button class='btn g' id='pay'>Take payment</button><button class='btn d' id='vd' hidden>Void tab</button><button class='btn' id='dc' hidden>Cancel this tab (opened by mistake)</button></div></div>
 </section>
 </main>
 <div id='ov'><div id='md'></div></div><div id='ts'></div>
@@ -113,8 +113,9 @@ function toEsc(ops,drawer){const b=[],push=(...a)=>a.forEach(x=>b.push(x)),w=COL
  ops.forEach(o=>{if(o.t==='text'){push(0x1b,0x61,o.a||0,0x1b,0x45,o.b?1:0,0x1d,0x21,o.z===2?0x11:0);const s=o.s;const cw=o.z===2?Math.floor(w/2):w;wrap(s,cw).forEach(x=>{for(const c of x)b.push(c.charCodeAt(0));b.push(0x0a)});push(0x1b,0x45,0,0x1d,0x21,0,0x1b,0x61,0)}
   else if(o.t==='sep'){for(let i=0;i<w;i++)b.push(0x2d);b.push(0x0a)}else if(o.t==='feed')push(0x1b,0x64,o.n||3);else if(o.t==='cut')push(0x1d,0x56,0x42,0x00)});
  if(drawer)push(0x1b,0x70,0x00,0x19,0xfa);return new Uint8Array(b)}
-function toHtml(ops){const mm=PS.paper==='58'?'58mm':'80mm';let h=`<!doctype html><meta charset=utf-8><style>@page{size:${mm} auto;margin:0}body{margin:0;width:${mm};padding:2mm;box-sizing:border-box;font:${PS.paper==='58'?'11px':'12px'}/1.25 'Courier New',monospace;color:#000}div{white-space:pre-wrap;word-break:break-word}.z{font-size:1.7em;line-height:1.15}</style>`;
- ops.forEach(o=>{if(o.t==='text')h+=`<div class="${o.z===2?'z':''}" style="text-align:${['left','center','right'][o.a||0]};font-weight:${o.b?700:400}">${esc(o.s)}</div>`;else if(o.t==='sep')h+='<div>'+'-'.repeat(COLS())+'</div>';else if(o.t==='feed')h+='<div>&nbsp;</div>'.repeat(o.n||1)});return h}
+function toHtml(ops,ops2){const mm=PS.paper==='58'?'58mm':'80mm';let h=`<!doctype html><meta charset=utf-8><style>@page{size:${mm} auto;margin:0}body{margin:0;width:${mm};padding:2mm;box-sizing:border-box;font:${PS.paper==='58'?'11px':'12px'}/1.25 'Courier New',monospace;color:#000}div{white-space:pre-wrap;word-break:break-word}.z{font-size:1.7em;line-height:1.15}</style>`;
+ const add=L=>L.forEach(o=>{if(o.t==='text')h+=`<div class="${o.z===2?'z':''}" style="text-align:${['left','center','right'][o.a||0]};font-weight:${o.b?700:400}">${esc(o.s)}</div>`;else if(o.t==='sep')h+='<div>'+'-'.repeat(COLS())+'</div>';else if(o.t==='feed')h+='<div>&nbsp;</div>'.repeat(o.n||1)});
+ add(ops);if(ops2){h+='<div style="page-break-before:always;break-before:page"></div>';add(ops2)}return h}
 const U={dev:null,ep:0,iface:0};
 async function usbOpen(d){await d.open();if(!d.configuration)await d.selectConfiguration(1);let pick=null;
  for(const i of d.configuration.interfaces){const a=i.alternates[0];const ep=a.endpoints.find(e=>e.direction==='out'&&e.type==='bulk');if(ep&&(!pick||a.interfaceClass===7))pick={n:i.interfaceNumber,ep:ep.endpointNumber}}
@@ -124,10 +125,10 @@ async function usbConnect(){if(!navigator.usb)throw new Error('This browser cann
  const d=await navigator.usb.requestDevice({filters:[]});try{if(U.dev&&U.dev.opened)await U.dev.close()}catch(e){}U.dev=null;await usbOpen(d);return d}
 async function usbAuto(){if(U.dev&&U.dev.opened)return true;if(!navigator.usb)return false;try{const l=await navigator.usb.getDevices();if(!l.length)return false;await usbOpen(l[0]);return true}catch(e){return false}}
 async function usbSend(bytes){for(let i=0;i<bytes.length;i+=4096){const r=await U.dev.transferOut(U.ep,bytes.slice(i,i+4096));if(r.status!=='ok')throw new Error('The printer did not accept the data.')}}
-function browserPrint(ops){return new Promise(res=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);f.srcdoc=toHtml(ops);f.onload=()=>{setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){}setTimeout(()=>f.remove(),2000);res()},150)}})}
-async function printOps(ops,drawer){if(PS.mode!=='browser'&&await usbAuto()){try{await usbSend(toEsc(ops,drawer));return'usb'}catch(e){U.dev=null;if(PS.mode==='usb')throw new Error('Printing failed: '+e.message+'. Check the cable and the paper.')}}
+function browserPrint(ops,ops2){return new Promise(res=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);f.srcdoc=toHtml(ops,ops2);f.onload=()=>{setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){}setTimeout(()=>f.remove(),2000);res()},150)}})}
+async function printOps(ops,drawer,ops2){if(PS.mode!=='browser'&&await usbAuto()){try{await usbSend(toEsc(ops,drawer));if(ops2)await usbSend(toEsc(ops2,false));return'usb'}catch(e){U.dev=null;if(PS.mode==='usb')throw new Error('Printing failed: '+e.message+'. Check the cable and the paper.')}}
  if(PS.mode==='usb')throw new Error('The printer is not connected. Open Printer and press Connect printer.');
- await browserPrint(ops);return'browser'}
+ await browserPrint(ops,ops2);return'browser'}
 function printerModal(){const has=!!navigator.usb,on=U.dev&&U.dev.opened;
  modal(`<h3>Printer</h3><div class='pst'>${on?'USB printer connected: <b>'+esc(U.dev.productName||'Xprinter')+'</b>':has?'No USB printer connected yet.':'This browser cannot use USB printing. Use Chrome or Edge, or choose the print dialog below.'}</div>
  <label>Paper width<select id='pw'><option value='80'${PS.paper==='80'?' selected':''}>80 mm (wide roll)</option><option value='58'${PS.paper==='58'?' selected':''}>58 mm (narrow roll)</option></select></label>
@@ -164,7 +165,7 @@ function drawHome(){drawIH();const by=SUM.by||{};$('sum').innerHTML=`<div><small
  $('tabs').innerHTML=TABS.length?TABS.map(t=>`<button class='tb' data-t='${t.id}'><b>${esc(t.label)}</b><small>${t.table_label?'Table '+esc(t.table_label)+' - ':''}${(t.lines||[]).reduce((n,l)=>n+l.qty,0)} item(s) - opened ${tm(t.opened_at)}</small><span class='t'>${naira(t.total)}</span></button>`).join(''):`<div class='em' style='grid-column:1/-1'>No open tabs. Type a name above and press Open tab.</div>`;
  $('rec').innerHTML=RECENT.length?RECENT.map(t=>`<div class='rc'><span><b>${esc(t.label)}</b> - ${naira(t.total)}<small>#${t.no} - ${tm(t.paid_at)} - ${t.method} - ${esc(t.paid_by||'')}</small></span><button class='btn sm' data-rp='${t.id}'>Reprint</button></div>`).join(''):`<div class='em'>Nothing paid yet today.</div>`}
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){CUR=TABS.find(x=>x.id===b.dataset.t);sec='Bar';cat='';$('q').value='';draw()}};
-$('rec').onclick=async e=>{const b=e.target.closest('[data-rp]');if(!b)return;const t=RECENT.find(x=>x.id===b.dataset.rp);try{const how=await printOps(receiptOps(t,'CUSTOMER COPY'),false);await printOps(receiptOps(t,'STAFF COPY'),false);toast(how==='usb'?'Receipts sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}};
+$('rec').onclick=async e=>{const b=e.target.closest('[data-rp]');if(!b)return;const t=RECENT.find(x=>x.id===b.dataset.rp);try{const how=await printOps(receiptOps(t,'CUSTOMER COPY'),false,receiptOps(t,'STAFF COPY'));toast(how==='usb'?'Receipts sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}};
 $('bk').onclick=()=>{CUR=null;load().catch(x=>toast(x.message))};
 $('nf').onsubmit=async e=>{e.preventDefault();const label=$('nl').value.trim();if(!label){toast('Type the guest name or seat first');return}
  try{const j=await call({action:'bar_open',label,table:$('ntb').value});$('nl').value='';$('ntb').value='';TABS.push(j.tab);CUR=j.tab;sec='Bar';cat='';draw()}catch(x){toast(x.message)}};
@@ -180,7 +181,7 @@ function drawTab(){const secs=['Bar','Food'];$('sg').innerHTML=secs.map(s=>`<but
  drawOrder()}
 function drawOrder(){const t=CUR;if(!t)return;$('ot').textContent=t.label;$('os').textContent=(t.table_label?'Table '+t.table_label+' - ':'')+'opened '+tm(t.opened_at)+' by '+(t.opened_by||'');
  const L=t.lines||[];$('ol').innerHTML=L.length?L.map(l=>`<div class='ln'><b>${esc(l.name)}${l.printed?"<span class='pr'>SENT</span>":''}</b><span class='a'>${naira(l.price*l.qty)}</span><div class='c'><button data-m='${l.id}' data-i='${l.item}'>&minus;</button><span>${l.qty}</span><button data-p='${l.id}' data-i='${l.item}'>+</button><small style='color:var(--mu)'>${naira(l.price)} each</small></div></div>`).join(''):`<div class='em' style='margin:6px 0'>Tap items on the menu to add them.</div>`;
- const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed);$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').hidden=!ME.pay;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor}
+ const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed);$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').hidden=!ME.pay;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor||!L.length;$('dc').hidden=!!L.length}
 $('sg').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sec=b.dataset.s;cat='';$('q').value='';drawTab()}};
 $('cg').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;$('q').value='';drawTab()}};
 $('q').oninput=drawTab;$('fin').onchange=drawTab;
@@ -202,6 +203,7 @@ $('snd').onclick=async()=>{const t=CUR,un=(t.lines||[]).filter(l=>!l.printed);if
  await chain;try{
   for(const [title,s] of [['BAR ORDER','Bar'],['KITCHEN ORDER','Food']]){const part=un.filter(l=>(l.sec||'Bar')===s);if(part.length)await printOps(slipOps(t,part,title),false)}
   const j=await call({action:'bar_sent',tab:t.id,items:un.map(l=>l.item),lines:un.map(l=>l.id)});apply(j);CUR=j.tab;toast('Sent to the bar');drawOrder()}catch(e){toast(e.message);drawOrder()}};
+$('dc').onclick=async()=>{try{await call({action:'bar_discard',tab:CUR.id});TABS=TABS.filter(x=>x.id!==CUR.id);CUR=null;toast('Tab cancelled');draw();load().catch(()=>{})}catch(e){toast(e.message)}};
 $('vd').onclick=()=>{modal(`<h3>Void this tab</h3><p style='margin:0 0 10px;color:var(--mu)'>${esc(CUR.label)}, ${naira(CUR.total)}. This cannot be undone.</p><label>Reason<input id='vr' maxlength='120' placeholder='For example: guest left without ordering'></label><div style='display:grid;gap:8px'><button class='btn d' id='vgo'>Void tab</button><button class='btn' id='vcl'>Cancel</button></div>`);$('vcl').onclick=closeM;
  $('vgo').onclick=async()=>{try{await call({action:'bar_void',tab:CUR.id,reason:$('vr').value});TABS=TABS.filter(x=>x.id!==CUR.id);CUR=null;closeM();toast('Tab voided');draw();load().catch(()=>{})}catch(e){toast(e.message)}}};
 $('pay').onclick=async()=>{await chain;const t=CUR,tot=t.total;let method='cash';
@@ -213,7 +215,7 @@ $('pay').onclick=async()=>{await chain;const t=CUR,tot=t.total;let method='cash'
  $('md').querySelector('.chips').onclick=e=>{const b=e.target.closest('[data-v]');if(b){$('tg').value=b.dataset.v;chg()}};
  $('md').querySelector('.pm').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;method=b.dataset.m;$('md').querySelectorAll('.pm button').forEach(x=>x.classList.toggle('on',x===b));$('cw').hidden=method!=='cash'};
  $('pgo').onclick=async()=>{const g=$('pgo');g.disabled=true;try{const j=await call({action:'bar_pay',tab:t.id,method,tendered:method==='cash'?+$('tg').value:null});const paid=j.tab;TABS=TABS.filter(x=>x.id!==t.id);RECENT.unshift(paid);SUM.count++;SUM.total+=paid.total;SUM.by[paid.method]=(SUM.by[paid.method]||0)+paid.total;CUR=null;closeM();draw();
-   try{const how=await printOps(receiptOps(paid,'CUSTOMER COPY'),method==='cash'&&PS.drawer);await printOps(receiptOps(paid,'STAFF COPY'),false);toast(how==='usb'?'Paid. Customer and staff receipts printed.':'Paid. Print dialog opened.')}catch(e){toast('Paid, but the receipt did not print: '+e.message+' Use Reprint under Paid today.')}}catch(e){toast(e.message);g.disabled=false}}};
+   try{const how=await printOps(receiptOps(paid,'CUSTOMER COPY'),method==='cash'&&PS.drawer,receiptOps(paid,'STAFF COPY'));toast(how==='usb'?'Paid. Customer and staff receipts printed.':'Paid. Print dialog opened.')}catch(e){toast('Paid, but the receipt did not print: '+e.message+' Use Reprint under Paid today.')}}catch(e){toast(e.message);g.disabled=false}}};
 
 /* ================= stock: what the bar has, the store, refill requests ================= */
 function form(title,sub,fields,okText,fn){modal(`<h3>${title}</h3>${sub?`<p style='margin:0 0 12px;color:var(--mu)'>${sub}</p>`:''}${fields.map(f=>`<label>${f.label}<input id='f_${f.id}' ${f.num?"inputmode='numeric'":''} value="${esc(f.value==null?'':f.value)}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} maxlength='${f.max||120}' autocomplete='off'></label>`).join('')}<div style='display:grid;gap:8px'><button class='btn p' id='fok'>${okText}</button><button class='btn' id='fcl'>Cancel</button></div>`);
