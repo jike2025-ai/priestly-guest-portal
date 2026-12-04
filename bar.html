@@ -56,8 +56,8 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <div class='nv2' id='nv'></div>
 <section id='va'>
  <div class='sum' id='sum'></div>
- <div class='nt' id='ihb' hidden style='display:block'><div style='font-weight:700;margin-bottom:8px'>Guest in an apartment: tap the apartment</div><div id='ihl' style='display:flex;gap:8px;flex-wrap:wrap'></div></div>
- <form class='nt' id='nf'><input id='nl' placeholder='Guest name or seat (for example: Chief, Seat 4)' maxlength='40' autocomplete='off'><input id='ntb' placeholder='Table (optional)' maxlength='20' autocomplete='off' style='max-width:160px'><button class='btn p' type='submit'>Open tab</button></form>
+ <div class='nt' id='ihb' style='display:block'><label for='wsel' style='font-weight:700;display:block;margin-bottom:6px'>Who are you serving?</label><select id='wsel' style='width:100%;border:1px solid var(--ln);border-radius:10px;padding:11px 12px;font-size:16px;background:#fff'></select><div id='ihc' hidden style='margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap'><div style='flex:1;min-width:160px'><small style='color:var(--mu)' id='ihr'></small><div style='font-size:19px;font-weight:800' id='ihn'></div></div><button class='btn p' id='iho'>Open tab</button></div></div>
+ <form class='nt' id='nf'><input id='nl' placeholder='Name, seat or table (for example: Chief, Seat 4)' maxlength='40' autocomplete='off'><input id='ntb' placeholder='Table (optional)' maxlength='20' autocomplete='off' style='max-width:160px'><button class='btn p' type='submit'>Open tab</button></form>
  <h3>Open tabs</h3><div class='tabs' id='tabs'></div>
  <h3>Paid today</h3><div id='rec'></div>
 </section>
@@ -77,7 +77,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 const API=(window.PA_CONFIG||{}).API||'',$=id=>document.getElementById(id);
 let PIN='';try{PIN=sessionStorage.getItem('pa_pin')||''}catch(e){}
 let SHID='';try{SHID=(JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftId)||''}catch(e){}
-let INH=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
+let INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
 const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm=s=>new Date(s).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
@@ -141,7 +141,7 @@ function printerModal(){const has=!!navigator.usb,on=U.dev&&U.dev.opened;
 $('prb').onclick=printerModal;
 
 /* ================= data ================= */
-async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
+async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ROOMSL=j.rooms||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
  if(CUR){const t=TABS.find(x=>x.id===CUR.id);if(t)CUR=t;else CUR=null}draw()}
 const VMAP={home:'va',stock:'vs',store:'vr',req:'vq'};
 function draw(){const inTab=!!CUR;$('nv').hidden=inTab;$('vt').hidden=!inTab;$('bk').hidden=!inTab;
@@ -154,10 +154,12 @@ function drawNav(){const v=[['home','Tabs'],['stock','In stock']];if(ME.store){v
  $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}</button>`).join('');
  $('stl').hidden=ME.role==='bartender'||ME.role==='waiter';$('finl').parentNode.hidden=!ME.pay;$('mnb').hidden=!ME.manage}
 $('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;draw()}};
-function drawIH(){$('ihb').hidden=!INH.length;$('ihl').innerHTML=INH.map((g,k)=>{const has=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);return `<button class='btn' data-ih='${k}' style='text-align:left;line-height:1.25'><b>${esc(g.roomName)}</b><br><small style='color:var(--mu);font-weight:400'>${esc(g.guest)}${has?' (tab open)':''}</small></button>`}).join('')}
-$('ihl').onclick=async e=>{const b=e.target.closest('[data-ih]');if(!b)return;const g=INH[+b.dataset.ih];const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);
+function drawIH(){const keep=$('wsel').value;$('wsel').innerHTML=`<option value=''>Table, seat or walk-in guest (type a name below)</option>`+ROOMSL.map(r=>{const g=INH.find(x=>x.room===r.id);return g?`<option value='${r.id}'>${esc(r.name)} - ${esc(g.guest)}</option>`:`<option value='${r.id}' disabled>${esc(r.name)} - no guest in the apartment</option>`}).join('');if(keep&&INH.some(x=>x.room===keep))$('wsel').value=keep;wsel()}
+function wsel(){const v=$('wsel').value,g=INH.find(x=>x.room===v);$('ihc').hidden=!g;$('nf').hidden=!!g;if(g){$('ihr').textContent=g.roomName+' (staying now)';$('ihn').textContent=g.guest;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);$('iho').textContent=ex?'Go to their tab':'Open tab for '+g.guest.split(' ')[0]}}
+$('wsel').onchange=wsel;
+$('iho').onclick=async()=>{const g=INH.find(x=>x.room===$('wsel').value);if(!g)return;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);
  if(ex){CUR=ex;sec='Bar';cat='';draw();return}
- try{const j=await call({action:'bar_open',ref:g.ref});TABS.push(j.tab);CUR=j.tab;sec='Bar';cat='';draw()}catch(x){toast(x.message)}};
+ try{const j=await call({action:'bar_open',ref:g.ref});TABS.push(j.tab);CUR=j.tab;sec='Bar';cat='';$('wsel').value='';draw()}catch(x){toast(x.message)}};
 function drawHome(){drawIH();const by=SUM.by||{};$('sum').innerHTML=`<div><small>Sales today</small><b>${naira(SUM.total)}</b></div><div><small>Tabs paid</small><b>${SUM.count}</b></div><div><small>Cash</small><b>${naira(by.cash)}</b></div><div><small>Transfer</small><b>${naira(by.transfer)}</b></div><div><small>POS</small><b>${naira(by.pos)}</b></div>`;
  $('tabs').innerHTML=TABS.length?TABS.map(t=>`<button class='tb' data-t='${t.id}'><b>${esc(t.label)}</b><small>${t.table_label?'Table '+esc(t.table_label)+' - ':''}${(t.lines||[]).reduce((n,l)=>n+l.qty,0)} item(s) - opened ${tm(t.opened_at)}</small><span class='t'>${naira(t.total)}</span></button>`).join(''):`<div class='em' style='grid-column:1/-1'>No open tabs. Type a name above and press Open tab.</div>`;
  $('rec').innerHTML=RECENT.length?RECENT.map(t=>`<div class='rc'><span><b>${esc(t.label)}</b> - ${naira(t.total)}<small>#${t.no} - ${tm(t.paid_at)} - ${t.method} - ${esc(t.paid_by||'')}</small></span><button class='btn sm' data-rp='${t.id}'>Reprint</button></div>`).join(''):`<div class='em'>Nothing paid yet today.</div>`}
