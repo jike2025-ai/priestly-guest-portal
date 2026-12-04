@@ -64,6 +64,9 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <section id='vs' hidden><p style='margin:0 0 10px;color:var(--mu)'>What the bar has now. Every drink or food you sell comes off these numbers. When something is finished, press Request refill and the supervisor will approve it.</p><input class='q' id='sq' placeholder='Search items' autocomplete='off' style='width:100%;border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-bottom:10px'><div id='sl'></div></section>
 <section id='vr' hidden><div class='sum' id='ssum'></div><div class='nt'><input id='tq' placeholder='Search the store' autocomplete='off'><button class='btn' id='hist'>Movement history</button></div><div id='stl'></div></section>
 <section id='vq' hidden><div id='rql'></div></section>
+<section id='vdb' hidden></section>
+<section id='vfd' hidden></section>
+<section id='vrp' hidden></section>
 <section id='vt' hidden>
  <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search drinks and food' autocomplete='off'><div class='items' id='its'></div>
   <p style='margin:12px 0 0'><label style='font-size:13.5px' id='finl'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
@@ -77,7 +80,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 const API=(window.PA_CONFIG||{}).API||'',$=id=>document.getElementById(id);
 let PIN='';try{PIN=sessionStorage.getItem('pa_pin')||''}catch(e){}
 let SHID='';try{SHID=(JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftId)||''}catch(e){}
-let INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
+let DEBTS=[],REP=null,REPDAY='',INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
 const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm=s=>new Date(s).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
@@ -99,11 +102,15 @@ function lr(l,r,w){l=asc(l);r=asc(r);const room=w-r.length-1;if(l.length<=room)r
 // a slip is a list of simple operations; the same list becomes ESC/POS bytes or a print-dialog page
 function receiptOps(t,copy){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t:'text',s:asc(s)},x||{})),S=()=>o.push({t:'sep'});
  T('PRIESTLY APARTMENTS',{a:1,b:1,z:2});T('Bar & Lounge',{a:1});T('Awka',{a:1});T('+234 912 728 9246',{a:1});S();
- T('Receipt B-'+String(t.no).padStart(4,'0'));T(new Date(t.paid_at||Date.now()).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Lagos'}));
+ T((t.status==='debt'?'CREDIT SLIP B-':t.debt_cleared_at?'DEBT CLEARED B-':'Receipt B-')+String(t.no).padStart(4,'0'));T(new Date(t.paid_at||Date.now()).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Lagos'}));
  T('Tab: '+t.label+(t.table_label?' ('+t.table_label+')':''));T('Served by: '+(t.paid_by||t.opened_by||''));S();
  (t.lines||[]).forEach(l=>lr(l.qty+' x '+l.name,money(l.price*l.qty),w).forEach(x=>T(x)));S();
  lr('TOTAL',money(t.total),Math.floor(w/2)).forEach(x=>T(x,{b:1,z:2}));
- if(t.method){T('Paid by: '+({cash:'Cash',transfer:'Bank transfer',pos:'POS'}[t.method]||t.method));if(t.method==='cash'&&t.tendered){lr('Cash given',money(t.tendered),w).forEach(x=>T(x));lr('Change',money(t.tendered-t.total),w).forEach(x=>T(x))}}
+ if(t.status==='debt'){T('** ON CREDIT - NOT PAID **',{a:1,b:1});if(t.debt_note)T('Note: '+t.debt_note);T('Guest signature:');T('______________________')}
+ else{const P=Array.isArray(t.payments)&&t.payments.length?t.payments:(t.method?[{m:t.method,amt:t.total}]:[]),NM={cash:'Cash',transfer:'Transfer',pos:'POS'};
+  P.forEach(p=>lr('Paid by '+(NM[p.m]||p.m),money(p.amt),w).forEach(x=>T(x)));const cp=P.find(p=>p.m==='cash');
+  if(cp&&t.tendered&&t.tendered>cp.amt){lr('Cash given',money(t.tendered),w).forEach(x=>T(x));lr('Change',money(t.tendered-cp.amt),w).forEach(x=>T(x))}
+  if(t.debt_cleared_at)T('Debt cleared '+new Date(t.debt_cleared_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Lagos'}),{a:1})}
  S();T('Thank you. Come again.',{a:1});if(copy)T('** '+copy+' **',{a:1,b:1});o.push({t:'feed',n:3});o.push({t:'cut'});return o}
 function slipOps(t,lines,title){const o=[],T=(s,x)=>o.push(Object.assign({t:'text',s:asc(s)},x||{}));
  T(title,{a:1,b:1,z:2});o.push({t:'sep'});T(t.label,{b:1,z:2});if(t.table_label)T('Table '+t.table_label,{b:1,z:2});
@@ -142,26 +149,26 @@ function printerModal(){const has=!!navigator.usb,on=U.dev&&U.dev.opened;
 $('prb').onclick=printerModal;
 
 /* ================= data ================= */
-async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ROOMSL=j.rooms||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
+async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ROOMSL=j.rooms||[];DEBTS=j.debts||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
  if(CUR){const t=TABS.find(x=>x.id===CUR.id);if(t)CUR=t;else CUR=null}draw()}
-const VMAP={home:'va',stock:'vs',store:'vr',req:'vq'};
+const VMAP={home:'va',stock:'vs',store:'vr',req:'vq',debts:'vdb',food:'vfd',rep:'vrp'};
 function draw(){const inTab=!!CUR;$('nv').hidden=inTab;$('vt').hidden=!inTab;$('bk').hidden=!inTab;
- ['va','vs','vr','vq'].forEach(id=>{$(id).hidden=inTab||id!==VMAP[VIEW]});
+ Object.values(VMAP).forEach(id=>{$(id).hidden=inTab||id!==VMAP[VIEW]});
  if(inTab){drawTab();return}
  if((VIEW==='store'||VIEW==='req')&&!ME.store)VIEW='home';
- drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq})[VIEW]()}
+ drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq,debts:drawDebts,food:drawFood,rep:drawRep})[VIEW]()}
 const pend=()=>REQS.filter(r=>r.status==='pending');
-function drawNav(){const v=[['home','Tabs'],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}
- $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}</button>`).join('');
+function drawNav(){const v=[['home','Tabs'],['debts','Debts'],['food',"Today's food"],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}v.push(['rep','Day report']);
+ $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}${k==='debts'&&DEBTS.length?`<span class='bg'>${DEBTS.length}</span>`:''}</button>`).join('');
  $('stl').hidden=ME.role==='bartender'||ME.role==='waiter';$('finl').parentNode.hidden=!ME.pay;$('mnb').hidden=!ME.manage}
-$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;draw()}};
+$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;if(VIEW==='rep')$('vrp').innerHTML='';draw()}};
 function drawIH(){const keep=$('wsel').value;$('wsel').innerHTML=`<option value=''>Table, seat or walk-in guest (type a name below)</option>`+ROOMSL.map(r=>{const g=INH.find(x=>x.room===r.id);return g?`<option value='${r.id}'>${esc(r.name)} - ${esc(g.guest)}</option>`:`<option value='${r.id}' disabled>${esc(r.name)} - no guest in the apartment</option>`}).join('');if(keep&&INH.some(x=>x.room===keep))$('wsel').value=keep;wsel()}
 function wsel(){const v=$('wsel').value,g=INH.find(x=>x.room===v);$('ihc').hidden=!g;$('nf').hidden=!!g;if(g){$('ihr').textContent=g.roomName+' (staying now)';$('ihn').textContent=g.guest;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);$('iho').textContent=ex?'Go to their tab':'Open tab for '+g.guest.split(' ')[0]}}
 $('wsel').onchange=wsel;
 $('iho').onclick=async()=>{const g=INH.find(x=>x.room===$('wsel').value);if(!g)return;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);
  if(ex){CUR=ex;sec='Bar';cat='';draw();return}
  try{const j=await call({action:'bar_open',ref:g.ref});TABS.push(j.tab);CUR=j.tab;sec='Bar';cat='';$('wsel').value='';draw()}catch(x){toast(x.message)}};
-function drawHome(){drawIH();const by=SUM.by||{};$('sum').innerHTML=`<div><small>Sales today</small><b>${naira(SUM.total)}</b></div><div><small>Tabs paid</small><b>${SUM.count}</b></div><div><small>Cash</small><b>${naira(by.cash)}</b></div><div><small>Transfer</small><b>${naira(by.transfer)}</b></div><div><small>POS</small><b>${naira(by.pos)}</b></div>`;
+function drawHome(){drawIH();const by=SUM.by||{};$('sum').innerHTML=`<div><small>Sales today</small><b>${naira(SUM.total)}</b></div><div><small>Tabs sold</small><b>${SUM.count}</b></div><div><small>On credit today</small><b>${naira(SUM.credit)}</b></div><div><small>Cash</small><b>${naira(by.cash)}</b></div><div><small>Transfer</small><b>${naira(by.transfer)}</b></div><div><small>POS</small><b>${naira(by.pos)}</b></div>`;
  $('tabs').innerHTML=TABS.length?TABS.map(t=>`<button class='tb' data-t='${t.id}'><b>${esc(t.label)}</b><small>${t.table_label?'Table '+esc(t.table_label)+' - ':''}${(t.lines||[]).reduce((n,l)=>n+l.qty,0)} item(s) - opened ${tm(t.opened_at)}</small><span class='t'>${naira(t.total)}</span></button>`).join(''):`<div class='em' style='grid-column:1/-1'>No open tabs. Type a name above and press Open tab.</div>`;
  $('rec').innerHTML=RECENT.length?RECENT.map(t=>`<div class='rc'><span><b>${esc(t.label)}</b> - ${naira(t.total)}<small>#${t.no} - ${tm(t.paid_at)} - ${t.method} - ${esc(t.paid_by||'')}</small></span><button class='btn sm' data-rp='${t.id}'>Reprint</button></div>`).join(''):`<div class='em'>Nothing paid yet today.</div>`}
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){CUR=TABS.find(x=>x.id===b.dataset.t);sec='Bar';cat='';$('q').value='';draw()}};
@@ -177,7 +184,7 @@ function drawTab(){const secs=['Bar','Food'];$('sg').innerHTML=secs.map(s=>`<but
  const cl=cats();if(!cl.includes(cat))cat=cl[0]||'';$('cg').innerHTML=cl.map(c=>`<button data-c="${esc(c)}" class='${c===cat?'on':''}'>${esc(c)}</button>`).join('');
  const qq=$('q').value.trim().toLowerCase(),fin=$('fin').checked;
  const list=qq?ITEMS.filter(i=>i.active&&i.name.toLowerCase().includes(qq)):ITEMS.filter(i=>i.active&&i.section===sec&&i.category===cat);
- $('its').innerHTML=list.length?list.map(i=>{const fn=i.sold_out||(i.track&&i.bar_qty<=0);return `<button class='it${fn?' so':''}${fin?' fin':''}' data-i='${i.id}'><b>${esc(i.name)}</b><small>${fn?'Finished':naira(i.price)}${i.track&&!fn?`<span class='lf${i.bar_qty<=i.low_at?' lw':''}'>${i.bar_qty} left</span>`:''}</small></button>`}).join(''):`<div class='em' style='grid-column:1/-1'>${cats().includes(cat)&&!qq?'No items in this category yet.':'No items found.'}</div>`;
+ $('its').innerHTML=list.length?list.map(i=>{const nf=i.section==='Food'&&!i.avail,fn=i.sold_out||nf||(i.track&&i.bar_qty<=0);return `<button class='it${fn?' so':''}${fin?' fin':''}' data-i='${i.id}'><b>${esc(i.name)}</b><small>${fn?(nf?'Not available':'Finished'):naira(i.price)}${i.track&&!fn?`<span class='lf${i.bar_qty<=i.low_at?' lw':''}'>${i.bar_qty} left</span>`:''}</small></button>`}).join(''):`<div class='em' style='grid-column:1/-1'>${cats().includes(cat)&&!qq?'No items in this category yet.':'No items found.'}</div>`;
  drawOrder()}
 function drawOrder(){const t=CUR;if(!t)return;$('ot').textContent=t.label;$('os').textContent=(t.table_label?'Table '+t.table_label+' - ':'')+'opened '+tm(t.opened_at)+' by '+(t.opened_by||'');
  const L=t.lines||[];$('ol').innerHTML=L.length?L.map(l=>`<div class='ln'><b>${esc(l.name)}${l.printed?"<span class='pr'>SENT</span>":''}</b><span class='a'>${naira(l.price*l.qty)}</span><div class='c'><button data-m='${l.id}' data-i='${l.item}'>&minus;</button><span>${l.qty}</span><button data-p='${l.id}' data-i='${l.item}'>+</button><small style='color:var(--mu)'>${naira(l.price)} each</small></div></div>`).join(''):`<div class='em' style='margin:6px 0'>Tap items on the menu to add them.</div>`;
@@ -192,6 +199,7 @@ function apply(j){if(j&&j.stock&&busy<=1)Object.keys(j.stock).forEach(id=>{const
 function localAdd(it,n){if(it.track)it.bar_qty-=n;const L=CUR.lines=CUR.lines||[];const ex=L.find(l=>l.item===it.id&&!l.printed);if(ex)ex.qty+=n;else L.push({id:'tmp'+Math.random(),item:it.id,sec:it.section,name:it.name,price:it.price,qty:n,printed:false});CUR.total=L.reduce((s,l)=>s+l.price*l.qty,0);drawOrder()}
 $('its').onclick=async e=>{const b=e.target.closest('[data-i]');if(!b||!CUR)return;const it=ITEMS.find(x=>x.id===b.dataset.i);if(!it)return;
  if($('fin').checked){try{await call({action:'bar_soldout',item:it.id,soldOut:!it.sold_out,name:it.name});it.sold_out=!it.sold_out;drawTab()}catch(x){toast(x.message)}return}
+ if(it.section==='Food'&&!it.avail){toast(it.name+" is not available today. Tick it under Today's food when it is ready.");return}
  if(it.sold_out||(it.track&&it.bar_qty<=0)){toast(it.name+' is finished'+(it.track?' at the bar. Open In stock and press Request refill.':'.'));return}
  localAdd(it,1);const id=CUR.id;enqueue(async()=>apply(await call({action:'bar_add',tab:id,item:it.id,qty:1})))};
 $('ol').onclick=e=>{const m=e.target.closest('[data-m]'),p=e.target.closest('[data-p]'),b=m||p;if(!b||!CUR)return;const L=CUR.lines,l=L.find(x=>x.id===b.dataset.m||x.id===b.dataset.p);if(!l)return;const item=b.dataset.i;
@@ -206,16 +214,61 @@ $('snd').onclick=async()=>{const t=CUR,un=(t.lines||[]).filter(l=>!l.printed);if
 $('dc').onclick=async()=>{try{await call({action:'bar_discard',tab:CUR.id});TABS=TABS.filter(x=>x.id!==CUR.id);CUR=null;toast('Tab cancelled');draw();load().catch(()=>{})}catch(e){toast(e.message)}};
 $('vd').onclick=()=>{modal(`<h3>Void this tab</h3><p style='margin:0 0 10px;color:var(--mu)'>${esc(CUR.label)}, ${naira(CUR.total)}. This cannot be undone.</p><label>Reason<input id='vr' maxlength='120' placeholder='For example: guest left without ordering'></label><div style='display:grid;gap:8px'><button class='btn d' id='vgo'>Void tab</button><button class='btn' id='vcl'>Cancel</button></div>`);$('vcl').onclick=closeM;
  $('vgo').onclick=async()=>{try{await call({action:'bar_void',tab:CUR.id,reason:$('vr').value});TABS=TABS.filter(x=>x.id!==CUR.id);CUR=null;closeM();toast('Tab voided');draw();load().catch(()=>{})}catch(e){toast(e.message)}}};
-$('pay').onclick=async()=>{await chain;const t=CUR,tot=t.total;let method='cash';
- const bills=[500,1000,2000,5000,10000,20000,50000,100000],opts=[tot];bills.forEach(b=>{const v=Math.ceil(tot/b)*b;if(!opts.includes(v))opts.push(v)});
- modal(`<h3>Take payment</h3><div style='color:var(--mu)'>${esc(t.label)}</div><div class='big'>${naira(tot)}</div><div class='pm'><button class='btn on' data-m='cash'>Cash</button><button class='btn' data-m='transfer'>Transfer</button><button class='btn' data-m='pos'>POS</button></div>
-  <div id='cw'><label>Cash given<input id='tg' inputmode='numeric' value='${tot}'></label><div class='chips'>${opts.slice(0,5).map(v=>`<button data-v='${v}'>${v===tot?'Exact':naira(v)}</button>`).join('')}</div><div class='big' id='chg' style='font-size:20px'></div></div>
-  <div style='display:grid;gap:8px'><button class='btn g' id='pgo'>Confirm payment and print receipt</button><button class='btn' id='pcl2'>Cancel</button></div>`);
- const chg=()=>{const g=+($('tg').value||0);$('chg').textContent=g>=tot?'Change: '+naira(g-tot):'Short by '+naira(tot-g)};chg();$('tg').oninput=chg;$('pcl2').onclick=closeM;
- $('md').querySelector('.chips').onclick=e=>{const b=e.target.closest('[data-v]');if(b){$('tg').value=b.dataset.v;chg()}};
- $('md').querySelector('.pm').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;method=b.dataset.m;$('md').querySelectorAll('.pm button').forEach(x=>x.classList.toggle('on',x===b));$('cw').hidden=method!=='cash'};
- $('pgo').onclick=async()=>{const g=$('pgo');g.disabled=true;try{const j=await call({action:'bar_pay',tab:t.id,method,tendered:method==='cash'?+$('tg').value:null});const paid=j.tab;TABS=TABS.filter(x=>x.id!==t.id);RECENT.unshift(paid);SUM.count++;SUM.total+=paid.total;SUM.by[paid.method]=(SUM.by[paid.method]||0)+paid.total;CUR=null;closeM();draw();
-   try{const how=await printOps(receiptOps(paid,'CUSTOMER COPY'),method==='cash'&&PS.drawer,receiptOps(paid,'STAFF COPY'));toast(how==='usb'?'Paid. Customer and staff receipts printed.':'Paid. Print dialog opened.')}catch(e){toast('Paid, but the receipt did not print: '+e.message+' Use Reprint under Paid today.')}}catch(e){toast(e.message);g.disabled=false}}};
+const dt=s=>new Date(s).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
+const todayStr=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Africa/Lagos'});
+function payBox(tot){return `<div class='big'>${naira(tot)}</div><div class='chips' id='pq'><button data-q='cash'>All cash</button><button data-q='transfer'>All transfer</button><button data-q='pos'>All POS</button></div>
+ <label>Cash given<input id='pc' inputmode='numeric' value='${tot}'></label><label>Transfer<input id='pt' inputmode='numeric' placeholder='0'></label><label>POS<input id='pp' inputmode='numeric' placeholder='0'></label><div class='big' id='pmsg' style='font-size:18px'></div>`}
+function payWire(tot,onChange){let touched=false;const g=id=>Math.max(0,Math.round(+($(id).value||0))||0);
+ const calc=()=>{const t=g('pt'),p=g('pp'),c=g('pc'),non=t+p,need=tot-non;let msg,ok=true;if(non>tot){msg='Transfer and POS are more than the bill';ok=false}else if(c<need){msg='Short by '+naira(need-c);ok=false}else msg=need<c?'Change to give: '+naira(c-need):'Exact';return{ok,msg,pays:{cash:c,transfer:t,pos:p}}};
+ const upd=()=>{const r=calc();$('pmsg').textContent=r.msg;$('pmsg').style.color=r.ok?'':'var(--rd)';if(onChange)onChange(r.ok)};
+ $('pc').oninput=()=>{touched=true;upd()};const auto=()=>{if(!touched)$('pc').value=Math.max(0,tot-g('pt')-g('pp'));upd()};$('pt').oninput=auto;$('pp').oninput=auto;
+ $('pq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;touched=true;$('pc').value=b.dataset.q==='cash'?tot:0;$('pt').value=b.dataset.q==='transfer'?tot:'';$('pp').value=b.dataset.q==='pos'?tot:'';upd()};upd();return calc}
+async function printPaid(paid){try{const how=await printOps(receiptOps(paid,'CUSTOMER COPY'),PS.drawer&&!!(paid.payments||[]).find(p=>p.m==='cash'),receiptOps(paid,'STAFF COPY'));toast(how==='usb'?'Done. Customer and staff receipts printed.':'Done. Print dialog opened.')}catch(e){toast('Saved, but the receipt did not print: '+e.message+' Use Reprint under Paid today.')}}
+$('pay').onclick=async()=>{await chain;const t=CUR,tot=t.total;
+ modal(`<h3>Take payment</h3><div style='color:var(--mu)'>${esc(t.label)}</div>${payBox(tot)}<p style='margin:0 0 10px;color:var(--mu);font-size:13px'>Paying with more than one method? Type the transfer and POS amounts; cash fills in the rest.</p><div style='display:grid;gap:8px'><button class='btn g' id='pgo'>Confirm payment and print receipts</button>${ME.v3?`<button class='btn' id='pcr'>Put on credit (pay later)</button>`:''}<button class='btn' id='pcl2'>Cancel</button></div>`);
+ const calc=payWire(tot,ok=>{$('pgo').disabled=!ok});$('pcl2').onclick=closeM;
+ $('pgo').onclick=async()=>{const g=$('pgo'),r=calc();if(!r.ok){toast(r.msg);return}g.disabled=true;try{const j=await call({action:'bar_pay',tab:t.id,pays:r.pays});const paid=j.tab;TABS=TABS.filter(x=>x.id!==t.id);RECENT.unshift(paid);CUR=null;closeM();draw();printPaid(paid);load().catch(()=>{})}catch(e){toast(e.message);g.disabled=false}};
+ if($('pcr'))$('pcr').onclick=()=>creditModal(t)};
+function creditModal(t){modal(`<h3>Put on credit</h3><div style='color:var(--mu)'>${esc(t.label)}${t.table_label?' ('+esc(t.table_label)+')':''}</div><div class='big'>${naira(t.total)}</div><p style='margin:0 0 10px;color:var(--mu);font-size:13.5px'>The guest takes the items now and pays later. It stays under <b>Debts</b> until you press <b>Debt cleared</b>.</p><label>Phone number or note (optional)<input id='cn2' maxlength='120' placeholder='For example: 0803 000 0000, pays Friday'></label><div style='display:grid;gap:8px'><button class='btn p' id='cgo'>Confirm credit and print slip</button><button class='btn' id='ccl'>Back</button></div>`);
+ $('ccl').onclick=()=>$('pay').click();
+ $('cgo').onclick=async()=>{const g=$('cgo');g.disabled=true;try{const j=await call({action:'bar_credit',tab:t.id,note:$('cn2').value});const d=j.tab;TABS=TABS.filter(x=>x.id!==t.id);CUR=null;closeM();draw();toast('Put on credit');try{await printOps(receiptOps(d,'CUSTOMER COPY'),false,receiptOps(d,'STAFF COPY'))}catch(e){toast('On credit, but the slip did not print: '+e.message)}load().catch(()=>{})}catch(e){toast(e.message);g.disabled=false}}}
+
+/* ================= debts: customers who took drinks on credit ================= */
+function drawDebts(){const tot=DEBTS.reduce((n,t)=>n+t.total,0);
+ $('vdb').innerHTML=(!ME.v3?`<div class='em'>Credit is not switched on yet. Ask the developer to run supabase/migration-bar-v3.sql.</div>`:`<div class='sum'><div><small>Owed to the bar</small><b>${naira(tot)}</b></div><div><small>Unpaid tabs</small><b>${DEBTS.length}</b></div></div>`)+(DEBTS.length?DEBTS.map(t=>`<div class='rc' style='align-items:flex-start'><span><b>${esc(t.label)}</b>${t.table_label?' ('+esc(t.table_label)+')':''} - ${naira(t.total)}<small>#${t.no} - ${dt(t.paid_at)} - ${(t.lines||[]).map(l=>l.qty+' x '+esc(l.name)).join(', ')}${t.debt_note?' - '+esc(t.debt_note):''} - by ${esc(t.paid_by||'')}</small></span><span style='display:flex;gap:6px;flex-wrap:wrap'><button class='btn sm' data-dp='${t.id}'>Print</button><button class='btn sm g' data-dc='${t.id}'>Debt cleared</button></span></div>`).join(''):(ME.v3?`<div class='em'>No one owes the bar anything.</div>`:''))}
+$('vdb').onclick=async e=>{const p=e.target.closest('[data-dp]'),c=e.target.closest('[data-dc]');
+ if(p){const t=DEBTS.find(x=>x.id===p.dataset.dp);try{await printOps(receiptOps(t,'CUSTOMER COPY'),false,receiptOps(t,'STAFF COPY'));toast('Sent to the printer')}catch(x){toast(x.message)}return}
+ if(!c)return;const t=DEBTS.find(x=>x.id===c.dataset.dc);if(!t)return;
+ modal(`<h3>Debt cleared</h3><div style='color:var(--mu)'>${esc(t.label)} - #${t.no}</div>${payBox(t.total)}<div style='display:grid;gap:8px'><button class='btn g' id='dgo'>Confirm payment and print receipt</button><button class='btn' id='dcl'>Cancel</button></div>`);
+ const calc=payWire(t.total,ok=>{$('dgo').disabled=!ok});$('dcl').onclick=closeM;
+ $('dgo').onclick=async()=>{const g=$('dgo'),r=calc();if(!r.ok){toast(r.msg);return}g.disabled=true;try{const j=await call({action:'bar_debt_clear',tab:t.id,pays:r.pays});DEBTS=DEBTS.filter(x=>x.id!==t.id);closeM();draw();printPaid(j.tab);load().catch(()=>{})}catch(x){toast(x.message);g.disabled=false}}};
+
+/* ================= today's food: available or not (food is not counted) ================= */
+function drawFood(){const g=byCat(ITEMS.filter(i=>i.section==='Food'&&i.active));
+ $('vfd').innerHTML=(ME.v3?'':`<div class='em' style='margin-bottom:10px'>Food availability is not switched on yet. Ask the developer to run supabase/migration-bar-v3.sql.</div>`)+`<p style='margin:0 0 10px;color:var(--mu)'>Tick every food that is ready and available today. Food that is not ticked cannot be added to a tab. This starts again every morning.</p><div style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px'><button class='btn sm' id='fall'>Tick all</button><button class='btn sm' id='fnone'>Clear all</button><button class='btn p sm' id='fsave'>Save today's food</button></div>`+g.map(c=>`<div class='cat'><h4>${esc(c.name)}</h4>`+c.items.map(i=>`<label class='rc' style='cursor:pointer'><span><b>${esc(i.name)}</b><small>${naira(i.price)}</small></span><input type='checkbox' data-f='${i.id}' style='width:26px;height:26px'${i.avail?' checked':''}></label>`).join('')+'</div>').join('');
+ $('fall').onclick=()=>$('vfd').querySelectorAll('[data-f]').forEach(x=>x.checked=true);$('fnone').onclick=()=>$('vfd').querySelectorAll('[data-f]').forEach(x=>x.checked=false);
+ $('fsave').onclick=async()=>{const all=[...$('vfd').querySelectorAll('[data-f]')];try{await call({action:'bar_food_avail',on:all.filter(x=>x.checked).map(x=>x.dataset.f),off:all.filter(x=>!x.checked).map(x=>x.dataset.f)});toast("Today's food saved");await load()}catch(e){toast(e.message)}}}
+
+/* ================= end of day report: by shift, print and email ================= */
+function drawRep(){if($('rpd'))return;const d=REPDAY||todayStr();
+ $('vrp').innerHTML=`<div class='nt'><input type='date' id='rpd' value='${d}' style='max-width:190px'><button class='btn' id='rpl'>Show</button></div><div id='rpb'><div class='em'>Loading...</div></div>`;
+ $('rpl').onclick=()=>{REPDAY=$('rpd').value;$('vrp').innerHTML='';drawRep()};
+ call({action:'bar_report',day:d}).then(j=>{REP=j.report;repBody()}).catch(e=>{$('rpb').innerHTML=`<div class='em'>${esc(e.message)}</div>`})}
+const SHN={day:'Whole day',morning:'Morning shift',evening:'Evening shift',other:'Shift not recorded'};
+function repBody(){const r=REP,blocks=[['day',r.all]].concat(Object.keys(r.shifts).map(k=>[k,r.shifts[k]]));
+ $('rpb').innerHTML=blocks.map(([k,o])=>`<div class='cat'><h4>${SHN[k]}<small>${r.day}</small></h4><div class='sum'><div><small>Total sales (${o.tabs} tabs)</small><b>${naira(o.sales)}</b></div><div><small>Cash</small><b>${naira(o.cash)}</b></div><div><small>Transfer</small><b>${naira(o.transfer)}</b></div><div><small>POS</small><b>${naira(o.pos)}</b></div><div><small>On credit</small><b>${naira(o.credit)}</b></div><div><small>Old debts paid</small><b>${naira(o.coll.total)}</b></div><div><small>Cash to hand over</small><b>${naira(o.cash+o.coll.cash)}</b></div></div>
+  <details style='margin-bottom:8px'><summary style='cursor:pointer;font-weight:600'>Items sold (${o.items.length})</summary>${o.items.map(i=>`<div class='rc'><span>${i.qty} x ${esc(i.name)}${i.sec==='Food'?' <small>food</small>':''}</span><b>${naira(i.amt)}</b></div>`).join('')||'<div class="em">Nothing sold.</div>'}${o.staff.length?`<p style='color:var(--mu);margin:8px 0 0'>By person: ${o.staff.map(x=>esc(x.name)+' '+naira(x.total)).join(', ')}</p>`:''}</details>
+  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-rpp='${k}'>Print ${k==='day'?'whole-day report':'this shift'}</button><button class='btn' data-rpe='${k}'>Email to CEO and managers</button></div></div>`).join('')+`<p style='color:var(--mu)'>Debts not yet paid: <b>${r.outstanding.count}</b> tab(s), <b>${naira(r.outstanding.total)}</b></p>`}
+$('vrp').onclick=async e=>{const p=e.target.closest('[data-rpp]'),m=e.target.closest('[data-rpe]');
+ if(p){try{const how=await printOps(reportOps(REP,p.dataset.rpp),false);toast(how==='usb'?'Report sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}return}
+ if(m){const sc=m.dataset.rpe,b=m;b.disabled=true;try{const j=await call({action:'bar_report_send',day:REP.day,scope:sc});toast('Report emailed to '+j.sent+' address(es)')}catch(x){toast(x.message)}b.disabled=false}};
+function reportOps(r,scope){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t:'text',s:asc(s)},x||{})),S=()=>o.push({t:'sep'}),L=(a,b,x)=>lr(a,b,w).forEach(q=>T(q,x));
+ T('PRIESTLY APARTMENTS',{a:1,b:1,z:2});T('Bar sales report',{a:1,b:1});T(r.day+' - '+SHN[scope],{a:1});T('Printed '+dt(Date.now())+' by '+(ME.name||''));S();
+ const block=(title,s)=>{T(title,{b:1});L('Total sales ('+s.tabs+' tabs)',money(s.sales),{b:1});L('Cash',money(s.cash));L('Transfer',money(s.transfer));L('POS',money(s.pos));L('On credit',money(s.credit));
+  if(s.coll.count){L('Old debts paid ('+s.coll.count+')',money(s.coll.total));L('  of it cash',money(s.coll.cash));L('  of it transfer',money(s.coll.transfer));L('  of it POS',money(s.coll.pos))}
+  L('CASH TO HAND OVER',money(s.cash+s.coll.cash),{b:1});S();s.items.forEach(i=>L(i.qty+' x '+i.name+(i.sec==='Food'?' (food)':''),money(i.amt)));if(s.items.length)S();s.staff.forEach(x=>L(x.name,money(x.total)));if(s.staff.length)S()};
+ if(scope==='day'){block('WHOLE DAY',r.all);Object.keys(r.shifts).forEach(k=>block(SHN[k].toUpperCase(),r.shifts[k]))}else block(SHN[scope].toUpperCase(),r.shifts[scope]||{tabs:0,sales:0,cash:0,transfer:0,pos:0,credit:0,coll:{count:0,total:0,cash:0,transfer:0,pos:0},items:[],staff:[]});
+ L('Debts not yet paid ('+r.outstanding.count+')',money(r.outstanding.total),{b:1});S();T('Prepared by: '+(ME.name||''));T('');T('Signed: ____________________');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
 
 /* ================= stock: what the bar has, the store, refill requests ================= */
 function form(title,sub,fields,okText,fn){modal(`<h3>${title}</h3>${sub?`<p style='margin:0 0 12px;color:var(--mu)'>${sub}</p>`:''}${fields.map(f=>`<label>${f.label}<input id='f_${f.id}' ${f.num?"inputmode='numeric'":''} value="${esc(f.value==null?'':f.value)}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} maxlength='${f.max||120}' autocomplete='off'></label>`).join('')}<div style='display:grid;gap:8px'><button class='btn p' id='fok'>${okText}</button><button class='btn' id='fcl'>Cancel</button></div>`);
@@ -225,7 +278,7 @@ const byCat=items=>{const m=[];items.forEach(i=>{let g=m.find(x=>x.k===i.section
 const stBadge=i=>!i.track?`<span class='bd2 no'>Not counted</span>`:i.bar_qty<=0?`<span class='bd2 out'>Finished</span>`:i.bar_qty<=i.low_at?`<span class='bd2 low'>Low</span>`:`<span class='bd2 ok'>OK</span>`;
 const pendFor=id=>REQS.find(r=>r.item_id===id&&r.status==='pending');
 
-function drawStock(){const q=($('sq').value||'').trim().toLowerCase();let L=ITEMS.filter(i=>i.active&&(!q||i.name.toLowerCase().includes(q)));
+function drawStock(){const q=($('sq').value||'').trim().toLowerCase();let L=ITEMS.filter(i=>i.active&&i.section!=='Food'&&(!q||i.name.toLowerCase().includes(q)));
  const mine=REQS.filter(r=>r.status!=='pending').slice(0,3);
  let h='';if(!STOCKON)h+=`<div class='em' style='margin-bottom:10px'>Stock counting is not switched on yet. Ask the developer to run supabase/migration-bar-stock.sql.</div>`;
  byCat(L).forEach(g=>{h+=`<div class='cat'><h4>${esc(g.name)}<small>${g.section==='Bar'?'Drinks':'Food'}</small></h4>`+g.items.map(i=>{const pr=pendFor(i.id);
@@ -238,7 +291,7 @@ $('sl').onclick=e=>{const r=e.target.closest('[data-rq]'),c=e.target.closest('[d
  if(r){const it=ITEMS.find(x=>x.id===r.dataset.rq);form('Request refill',`${esc(it.name)}: the bar has ${it.bar_qty} now.`,[{id:'q',label:'How many do you need?',value:Math.max(6,it.low_at*2),num:1,max:6},{id:'n',label:'Note (optional)',ph:'For example: finished, big party tonight'}],'Send request to supervisor',async v=>{await call({action:'bar_req_create',item:it.id,qty:v.q,note:v.n});toast('Request sent to the supervisor');await load()})}
  if(c){const it=ITEMS.find(x=>x.id===c.dataset.bc);form('Count the bar',`${esc(it.name)}: the system says ${it.bar_qty}. Enter what you counted.`,[{id:'c',label:'Counted at the bar',value:it.bar_qty,num:1,max:7},{id:'n',label:'Reason',ph:'For example: daily count, 1 broken'}],'Save count',async v=>{await call({action:'bar_count',item:it.id,count:v.c,note:v.n});toast('Bar count saved');await load()})}};
 
-function drawStore(){const q=($('tq').value||'').trim().toLowerCase();const act=ITEMS.filter(i=>i.active);let L=act.filter(i=>!q||i.name.toLowerCase().includes(q)||i.category.toLowerCase().includes(q));
+function drawStore(){const q=($('tq').value||'').trim().toLowerCase();const act=ITEMS.filter(i=>i.active&&i.section!=='Food');let L=act.filter(i=>!q||i.name.toLowerCase().includes(q)||i.category.toLowerCase().includes(q));
  const tr=act.filter(i=>i.track),su=tr.reduce((n,i)=>n+i.store_qty,0),bu=tr.reduce((n,i)=>n+i.bar_qty,0),low=tr.filter(i=>i.bar_qty<=i.low_at).length;
  $('ssum').innerHTML=`<div><small>Units in store</small><b>${su.toLocaleString()}</b></div><div><small>Units at the bar</small><b>${bu.toLocaleString()}</b></div><div><small>All together</small><b>${(su+bu).toLocaleString()}</b></div><div><small>Items counted</small><b>${tr.length} of ${act.length}</b></div><div><small>Low or finished at bar</small><b>${low}</b></div>`;
  $('stl').innerHTML=byCat(L).map(g=>{const t=g.items.filter(i=>i.track),a=t.reduce((n,i)=>n+i.store_qty,0),b=t.reduce((n,i)=>n+i.bar_qty,0);
@@ -280,7 +333,7 @@ function itemForm(i){const cl=allCats().map(c=>c.name).filter((v,k,a)=>a.indexOf
  <label style='display:flex;gap:8px;align-items:center;font-weight:400'><input type='checkbox' id='it' style='width:auto'${i.track?' checked':''}> Count the stock of this item</label>
  <div id='sf'${i.track?'':' hidden'}><label>Warn when the bar has this many or fewer<input id='il' inputmode='numeric' value='${i.low_at}'></label>${isNew?`<label>In the store now<input id='ist' inputmode='numeric' value='0'></label><label>At the bar now<input id='ibq' inputmode='numeric' value='0'></label>`:`<p style='margin:0 0 10px;color:var(--mu);font-size:13px'>To change the numbers, use the Store page (receive stock, move to bar, count).</p>`}</div>
  <div style='display:grid;gap:8px'><button class='btn p' id='isv'>Save</button><button class='btn' id='ibk'>Back</button></div>`);
- $('it').onchange=e=>{$('sf').hidden=!e.target.checked};
+ $('it').onchange=e=>{$('sf').hidden=!e.target.checked};const fs=()=>{const f=$('is').value==='Food';$('it').closest('label').hidden=f;if(f){$('it').checked=false;$('sf').hidden=true}};$('is').onchange=fs;fs();
  $('ibk').onclick=menuModal;$('isv').onclick=async()=>{try{await call({action:'bar_item_save',id:i.id,name:$('in').value,section:$('is').value,category:$('ic').value,price:$('ip').value,active:$('ia').checked,track:$('it').checked,lowAt:$('il')?$('il').value:3,storeQty:$('ist')?$('ist').value:0,barQty:$('ibq')?$('ibq').value:0});toast('Saved');await load();menuModal()}catch(e){toast(e.message)}}}
 $('mnb').onclick=menuModal;
 
