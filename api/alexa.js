@@ -29,14 +29,27 @@ const AWAY_MIN = parseInt(E.ALEXA_AWAY_MIN || '180', 10);    // silent this long
 const PHONES = '<say-as interpret-as="digits">09127289246</say-as>, or <say-as interpret-as="digits">09138446711</say-as>';
 const niceDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch (e) { return d; } };
 // The full welcome: said once on arrival (and whenever a guest asks by voice).
-const fullWelcome = (name, room, checkOut) =>
-  `Welcome to Priestly Apartments, ${name}. Where luxury feels like home. ` +
+const fullWelcome = (name, room, checkOut, extra) =>
+  `Welcome to Priestly Apartments, ${name}. Where luxury feels like home. ` + (extra ? extra + ' ' : '') +
   `You are staying in ${room}, and we are delighted to have you with us until ${niceDate(checkOut)}. Check-out is at twelve noon. ` +
   `Your apartment comes with twenty-four seven power, free Wi-Fi, a smart T V, a fully equipped kitchen, secure parking, and round-the-clock security. ` +
   `Your Wi-Fi and hotspot details are on your welcome pass, and our food and bar menu is just a call away. ` +
   `You can also ask me to open the curtains or adjust the air conditioner at any time. ` +
   `If you need any help at all, please contact the front desk on ${PHONES}. ` +
   `Enjoy your stay at Priestly Apartments.`;
+// Seasonal greeting, worked out from the date (Lagos day). Add more seasons here if you like.
+//   1 to 24 December: Christmas season wish, added to the first welcome of the stay.
+//   25 December: "Merry Christmas" in every greeting that day.
+const MONTH_DAY = day => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day || '')); return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : [0, 0]; };
+const isChristmas = day => { const [m, d] = MONTH_DAY(day); return m === 12 && d === 25; };
+const CHRISTMAS = 'Merry Christmas, and a very happy Christmas from everyone at Priestly Apartments! We wish you a joyful day with your loved ones.';
+const seasonLine = day => {
+  const [m, d] = MONTH_DAY(day);
+  if (m === 12 && d === 25) return CHRISTMAS;
+  if (m === 12 && d < 25) return 'It is the Christmas season at Priestly Apartments, and we wish you a happy, restful stay and a wonderful Christmas.';
+  return '';
+};
+const birthdayLine = name => `Happy birthday, ${name}! Everyone at Priestly Apartments wishes you a wonderful day, and we are so happy that you are spending it with us.`;
 const NIGHT = h => h >= 23 || h < 6;                          // never speak at night after the first welcome
 
 // Decide what to say. Pure function: easy to test. Returns {speech|null (stay silent), patch|null (fields to save on the booking), ref}
@@ -53,33 +66,38 @@ function decide(bookings, day, hour, nowMs, agoOverride, force) {
   if (!name) return none;
   if (b.check_in === day && hour < GREET_FROM) return none;     // staff preparing the room
   const iso = new Date(now).toISOString();
+  // Birthday: the front desk ticks it on the booking (birthday_on = the date). Said once that day, then remembered in birthday_greeted_on.
+  const bday = 'birthday_on' in b && b.birthday_on === day && b.birthday_greeted_on !== day;
+  const withBday = patch => { if (bday) patch.birthday_greeted_on = day; return patch; };
+  const extras = () => [bday ? birthdayLine(name) : '', seasonLine(day)].filter(Boolean).join(' ');
   if (!b.greeted_at) {
-    return { ref: b.reference, patch: { greeted_at: iso, last_event_at: iso },
-      speech: fullWelcome(name, room, b.check_out) };
+    return { ref: b.reference, patch: withBday({ greeted_at: iso, last_event_at: iso }),
+      speech: fullWelcome(name, room, b.check_out, extras()) };
   }
   if (force) {                                                  // guest asked by voice: always answer ... but never more than once every 3 minutes (a motion routine wired to this phrase would otherwise repeat the welcome non-stop)
     const lastF = Date.parse(b.last_event_at || b.greeted_at);
     if (agoOverride === undefined && now - lastF < 180000) return none;
-    return { ref: b.reference, patch: { last_event_at: iso },
-      speech: fullWelcome(name, room, b.check_out) };
+    return { ref: b.reference, patch: withBday({ last_event_at: iso }),
+      speech: fullWelcome(name, room, b.check_out, extras()) };
   }
   if (NIGHT(hour)) return none;
   const last = Date.parse(b.last_event_at || b.greeted_at);
   const mins = agoOverride !== undefined ? agoOverride : (now - last) / 60000;
   if (mins < QUIET_MIN) return none;                            // spoke recently: stay quiet
-  const patch = { last_event_at: iso };
+  const patch = withBday({ last_event_at: iso });
+  const lead = [bday ? birthdayLine(name) : '', isChristmas(day) ? CHRISTMAS : ''].filter(Boolean).join(' ');   // birthday once a day; Merry Christmas all day on the 25th
   if (mins < AWAY_MIN) {                                        // guest has been inside: offer comfort
-    return { ref: b.reference, patch, speech: `Hello ${name}. Would you like me to open the curtains, or turn off the air conditioner? Just say: Alexa, open the curtains. Or: Alexa, turn off the air conditioner.` };
+    return { ref: b.reference, patch, speech: `${lead ? lead + ' ' : ''}Hello ${name}. Would you like me to open the curtains, or turn off the air conditioner? Just say: Alexa, open the curtains. Or: Alexa, turn off the air conditioner.` };
   }
   if (hour >= RETURN_FROM) {                                    // back after being out
-    return { ref: b.reference, patch, speech: `Welcome back, ${name}. I hope you are enjoying your stay at Priestly Apartments.` };
+    return { ref: b.reference, patch, speech: `${lead ? lead + ' ' : ''}Welcome back, ${name}. I hope you are enjoying your stay at Priestly Apartments.` };
   }
   return none;
 }
 
 async function bookingsFor(room, day) {
   const base = `bookings?room=eq.${encodeURIComponent(room)}&status=eq.confirmed&check_in=lte.${day}&check_out=gte.${day}&order=check_in.desc&limit=3`;
-  for (const cols of ['reference,room,guest_name,check_in,check_out,status,greeted_at,say_name,last_event_at', 'reference,room,guest_name,check_in,check_out,status,greeted_at,say_name', 'reference,room,guest_name,check_in,check_out,status']) {
+  for (const cols of ['reference,room,guest_name,check_in,check_out,status,greeted_at,say_name,last_event_at,birthday_on,birthday_greeted_on', 'reference,room,guest_name,check_in,check_out,status,greeted_at,say_name,last_event_at', 'reference,room,guest_name,check_in,check_out,status,greeted_at,say_name', 'reference,room,guest_name,check_in,check_out,status']) {
     const r = await sb(base + '&select=' + cols);
     if (r.ok && Array.isArray(r.data)) return r.data;
   }
@@ -190,6 +208,7 @@ module.exports = async (req, res) => {
         speech = d.speech;
         if (d.patch) {
           let w = await sb(`bookings?reference=eq.${encodeURIComponent(d.ref)}`, { method: 'PATCH', prefer: 'return=minimal', body: d.patch });
+          if (!w.ok && d.patch.birthday_greeted_on) { delete d.patch.birthday_greeted_on; w = await sb(`bookings?reference=eq.${encodeURIComponent(d.ref)}`, { method: 'PATCH', prefer: 'return=minimal', body: d.patch }); }
           if (!w.ok) { delete d.patch.last_event_at; w = await sb(`bookings?reference=eq.${encodeURIComponent(d.ref)}`, { method: 'PATCH', prefer: 'return=minimal', body: d.patch }); }
           // First welcome of the stay (greeted_at just saved) also sets the room: curtains, AC, lights. Once per stay, never repeated.
           if (w.ok && d.patch.greeted_at) {

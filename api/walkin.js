@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
     if (!process.env.ADMIN_PIN && !process.env.STAFF_PIN && !process.env.ADMIN_SECRET) throw bad('Staff login is not set up yet', 503);
     const user = await authenticate(req, b.pin);
     // what each action needs; the CEO role is read-only (view), a receptionist books and prints, a supervisor can cancel any walk-in, a manager sees NINs
-    const NEED = { overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', card: 'print', printed: 'print', nin: 'nin' };
+    const NEED = { overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', birthday: 'stay', card: 'print', printed: 'print', nin: 'nin' };
     if (['login', 'ping', 'logout'].includes(b.action) && !(can(user, 'view') || can(user, 'bar') || can(user, 'bar_order'))) throw bad('Your role cannot sign in here.', 403);
     if (NEED[b.action] && !can(user, NEED[b.action])) throw bad('Your role is view-only for this. Ask a manager or the admin.', 403);
     if (/^bar_/.test(String(b.action || ''))) {
@@ -82,7 +82,8 @@ module.exports = async (req, res) => {
       const from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
       const q = cols => `bookings?select=${cols}&check_out=gte.${from}&or=(status.eq.confirmed,and(status.eq.pending,hold_expires_at.gt.${now}))&order=check_in&limit=1000`;
       let tracking = true, stay = true; // columns added by migration-printed.sql / migration-checkout.sql
-      let r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY));
+      let r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY + ',birthday_on'));   // birthday_on comes from migration-alexa-birthday.sql
+      if (!r.ok) r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY));
       if (!r.ok) { stay = false; r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT)); }
       if (!r.ok) { tracking = false; r = await sb(q(BASE + ',' + EXTRA)); }
       if (!r.ok) r = await sb(q(BASE)); // database update not run yet: still show the dashboard
@@ -202,6 +203,20 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
+    if (b.action === 'birthday') {
+      // the front desk ticks "birthday" on a booking: the Echo wishes the guest happy birthday on that date (once), before the normal welcome
+      const ref = clean(b.reference, 40), enc = encodeURIComponent(ref);
+      const on = b.date === null || b.date === '' || b.off ? null : String(b.date || '');
+      if (on !== null && !/^\d{4}-\d{2}-\d{2}$/.test(on)) throw bad('Please choose a valid date');
+      const f = await sb(`bookings?select=reference,guest_name,check_in,check_out,status&reference=eq.${enc}&limit=1`);
+      const bk = f.ok && f.data && f.data[0];
+      if (!bk || bk.status !== 'confirmed') throw bad('Booking not found', 404);
+      if (on && (on < bk.check_in || on >= bk.check_out)) throw bad('The birthday must fall during the stay (' + bk.check_in + ' to ' + bk.check_out + ').');
+      const w = await sb(`bookings?reference=eq.${enc}`, { method: 'PATCH', prefer: 'return=minimal', body: { birthday_on: on, birthday_greeted_on: null } });
+      if (!w.ok) throw bad('Birthday greetings are not switched on yet. Ask the developer to run supabase/migration-alexa-birthday.sql.', 503);
+      await logAction(user, on ? 'birthday set' : 'birthday cleared', `${bk.guest_name}${on ? ' on ' + on : ''}`);
+      return json(res, 200, { ok: true, birthday_on: on });
+    }
     if (b.action === 'extend') {
       // the guest in the apartment asks to stay longer: the check-out date moves later, at the rate already on the booking
       const ref = clean(b.reference, 40), enc = encodeURIComponent(ref);
