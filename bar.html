@@ -259,10 +259,9 @@ const SHN={day:'Whole day',morning:'Morning shift',evening:'Evening shift',other
 function repBody(){const r=REP,blocks=[['day',r.all]].concat(Object.keys(r.shifts).map(k=>[k,r.shifts[k]]));
  $('rpb').innerHTML=blocks.map(([k,o])=>`<div class='cat'><h4>${SHN[k]}<small>${r.day}</small></h4><div class='sum'><div><small>Total sales (${o.tabs} tabs)</small><b>${naira(o.sales)}</b></div><div><small>Cash</small><b>${naira(o.cash)}</b></div><div><small>Transfer</small><b>${naira(o.transfer)}</b></div><div><small>POS</small><b>${naira(o.pos)}</b></div><div><small>On credit</small><b>${naira(o.credit)}</b></div><div><small>Old debts paid</small><b>${naira(o.coll.total)}</b></div><div><small>Cash to hand over</small><b>${naira(o.cash+o.coll.cash)}</b></div></div>
   <details style='margin-bottom:8px'><summary style='cursor:pointer;font-weight:600'>Items sold (${o.items.length})</summary>${o.items.map(i=>`<div class='rc'><span>${i.qty} x ${esc(i.name)}${i.sec==='Food'?' <small>food</small>':''}</span><b>${naira(i.amt)}</b></div>`).join('')||'<div class="em">Nothing sold.</div>'}${o.staff.length?`<p style='color:var(--mu);margin:8px 0 0'>By person: ${o.staff.map(x=>esc(x.name)+' '+naira(x.total)).join(', ')}</p>`:''}</details>
-  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-rpp='${k}'>Print ${k==='day'?'whole-day report':'this shift'}</button><button class='btn' data-rpe='${k}'>Email to CEO and managers</button></div></div>`).join('')+`<p style='color:var(--mu)'>Debts not yet paid: <b>${r.outstanding.count}</b> tab(s), <b>${naira(r.outstanding.total)}</b></p>`}
-$('vrp').onclick=async e=>{const p=e.target.closest('[data-rpp]'),m=e.target.closest('[data-rpe]');
- if(p){try{const how=await printOps(reportOps(REP,p.dataset.rpp),false);toast(how==='usb'?'Report sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}return}
- if(m){const sc=m.dataset.rpe,b=m;b.disabled=true;try{const j=await call({action:'bar_report_send',day:REP.day,scope:sc});toast('Report emailed to '+j.sent+' address(es)')}catch(x){toast(x.message)}b.disabled=false}};
+  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-rpp='${k}'>Print ${k==='day'?'whole-day report':'this shift'}</button></div></div>`).join('')+`<p style='color:var(--mu)'>Debts not yet paid: <b>${r.outstanding.count}</b> tab(s), <b>${naira(r.outstanding.total)}</b></p>`}
+$('vrp').onclick=async e=>{const p=e.target.closest('[data-rpp]');
+ if(p){try{const how=await printOps(reportOps(REP,p.dataset.rpp),false);toast(how==='usb'?'Report sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}return}};
 function reportOps(r,scope){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t:'text',s:asc(s)},x||{})),S=()=>o.push({t:'sep'}),L=(a,b,x)=>lr(a,b,w).forEach(q=>T(q,x));
  T('PRIESTLY APARTMENTS',{a:1,b:1,z:2});T('Bar sales report',{a:1,b:1});T(r.day+' - '+SHN[scope],{a:1});T('Printed '+dt(Date.now())+' by '+(ME.name||''));S();
  const block=(title,s)=>{T(title,{b:1});L('Total sales ('+s.tabs+' tabs)',money(s.sales),{b:1});L('Cash',money(s.cash));L('Transfer',money(s.transfer));L('POS',money(s.pos));L('On credit',money(s.credit));
@@ -283,8 +282,8 @@ function drawClose(){
  if(c){const ap=c.status==='approved',a=c.report.sales.all;
   box=`<div class='cat'><h4>${esc(CLSDAY)} - ${ap?'Approved':'Closed, waiting for the supervisor'}</h4>
   <div class='sum'><div><small>Total sales (${a.tabs} tabs)</small><b>${naira(a.sales)}</b></div><div><small>Cash to hand over</small><b>${naira(a.cash+a.coll.cash)}</b></div></div>
-  <p style='color:var(--mu);margin:6px 0'>Closed by ${esc(c.closed_by)} on ${dt(c.closed_at)}.${ap?` Approved by ${esc(c.approved_by)} on ${dt(c.approved_at)}.`:''}</p>
-  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-clp='1'>Print the closing receipt</button>${!ap&&ME.supervisor?`<button class='btn' data-cla='1'>Approve this day</button>`:''}${ME.supervisor?`<button class='btn' data-clr='1'>Reopen the day</button>`:''}</div></div>`}
+  <p style='color:var(--mu);margin:6px 0'>Closed by ${esc(c.closed_by)} on ${dt(c.closed_at)}. It was emailed to the supervisor, manager and CEO automatically.${ap?` Approved by ${esc(c.approved_by)} on ${dt(c.approved_at)}.`:''}</p>
+  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-clp='1'>Print the closing receipt</button>${!ap&&!ME.supervisor?`<button class='btn' data-clm='1'>Send to the supervisor again</button>`:''}${!ap&&ME.supervisor?`<button class='btn' data-cla='1'>Approve this day</button>`:''}${ME.supervisor?`<button class='btn' data-clr='1'>Reopen the day</button>`:''}</div></div>`}
  else{let st='';try{st=JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftType||''}catch(e){}const noev=!ME.supervisor&&st!=='evening';
   box=`<div class='cat'><h4>Close the day<small>${esc(CLSDAY)}</small></h4>
   <p style='margin:0 0 8px'>This adds up the whole day (morning and evening shift together), prints the closing receipt with what was sold and what is left at the bar and in the store, and sends it to the supervisor for approval.</p>
@@ -311,11 +310,12 @@ function closeOps(c){const snap=c.report,r=snap.sales,a=r.all,w=COLS(),o=[],T=(s
  T('Closed by: '+c.closed_by);T('');T('Sign: ____________________');T('');T('Supervisor approved: ______________');T(c.status==='approved'?'Approved by '+c.approved_by+' '+dt(c.approved_at):'WAITING FOR APPROVAL');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
 async function printClose(c){try{const how=await printOps(closeOps(c),false);toast(how==='usb'?'Closing receipt sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}}
 $('vcl').onchange=e=>{if(e.target.id==='cld'){CLSDAY=e.target.value;CLS=null;draw()}};
-$('vcl').onclick=async e=>{const g=e.target.closest('[data-clgo]'),p=e.target.closest('[data-clp]'),a=e.target.closest('[data-cla]'),r=e.target.closest('[data-clr]'),v=e.target.closest('[data-clv]');
+$('vcl').onclick=async e=>{const mm=e.target.closest('[data-clm]');if(mm){mm.disabled=true;try{const j=await call({action:'bar_close_resend',day:CLSDAY});toast('Sent again to '+j.sent+' address(es)')}catch(x){toast(x.message)}mm.disabled=false;return}
+ const g=e.target.closest('[data-clgo]'),p=e.target.closest('[data-clp]'),a=e.target.closest('[data-cla]'),r=e.target.closest('[data-clr]'),v=e.target.closest('[data-clv]');
  if(v){CLSDAY=v.dataset.clv;CLS=null;draw();return}
  if(p){printClose(CLS.close);return}
  if(g){if(!confirm('Close the day '+CLSDAY+'? No new tabs can be opened after this. Print the receipt when it opens.'))return;g.disabled=true;
-  try{const j=await call({action:'bar_close',day:CLSDAY});toast(j.emailed?'Day closed. Sent to the supervisor.':'Day closed. No supervisor email is saved, so print and hand it over.');CLS=Object.assign({loading:false,today:CLS.today,recent:CLS.recent},{close:j.close});await printClose(j.close);CLS=null;await load()}catch(x){toast(x.message);g.disabled=false}return}
+  try{const j=await call({action:'bar_close',day:CLSDAY});toast(j.emailed?'Day closed. Emailed to the supervisor, manager and CEO.':'Day closed, but the email could not be sent. Tap Send to the supervisor again, or print and hand it over.');CLS=Object.assign({loading:false,today:CLS.today,recent:CLS.recent},{close:j.close});await printClose(j.close);CLS=null;await load()}catch(x){toast(x.message);g.disabled=false}return}
  if(a){a.disabled=true;try{await call({action:'bar_close_approve',day:CLSDAY});toast('Day approved');CLS=null;draw()}catch(x){toast(x.message);a.disabled=false}return}
  if(r){if(!confirm('Reopen '+CLSDAY+'? The closing is deleted and the bar can sell again.'))return;r.disabled=true;try{await call({action:'bar_close_reopen',day:CLSDAY});toast('Day reopened');CLS=null;draw()}catch(x){toast(x.message);r.disabled=false}}};
 
