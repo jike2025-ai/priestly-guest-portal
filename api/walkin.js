@@ -23,6 +23,7 @@ const bar = require('../lib/bar');
 // rule and the online calendar treat it exactly the same: those dates disappear from the website instantly.
 const clean = (s, n) => String(s || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const BASE = 'reference,room,check_in,check_out,nights,guests,guest_name,guest_phone,guest_email,rate,caution,total,status,channel,special_requests,created_at,paid_at,hold_expires_at';
+const HOLD_MIN = 60;   // a front-desk hold lasts 1 hour
 const EXTRA = 'gender,nin,home_address,children,birth_date,city,state,payment_method,recorded_by';
 const PRINT = 'printed_at,printed_by';
 const STAY = 'checked_out_at,checked_out_by,late_stay';
@@ -39,7 +40,7 @@ module.exports = async (req, res) => {
     if (!process.env.ADMIN_PIN && !process.env.STAFF_PIN && !process.env.ADMIN_SECRET) throw bad('Staff login is not set up yet', 503);
     const user = await authenticate(req, b.pin);
     // what each action needs; the CEO role is read-only (view), a receptionist books and prints, a supervisor can cancel any walk-in, a manager sees NINs
-    const NEED = { overview: 'view', requests: 'view', create: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', birthday: 'stay', card: 'print', printed: 'print', nin: 'nin' };
+    const NEED = { overview: 'view', requests: 'view', create: 'book', hold: 'book', hold_release: 'book', cancel: 'view', request_change: 'request', room_status: 'housekeeping', checkout: 'stay', late: 'stay', extend: 'stay', birthday: 'stay', card: 'print', printed: 'print', nin: 'nin' };
     if (['login', 'ping', 'logout'].includes(b.action) && !(can(user, 'view') || can(user, 'bar') || can(user, 'bar_order'))) throw bad('Your role cannot sign in here.', 403);
     if (NEED[b.action] && !can(user, NEED[b.action])) throw bad('Your role is view-only for this. Ask a manager or the admin.', 403);
     if (/^bar_/.test(String(b.action || ''))) {
@@ -123,6 +124,8 @@ module.exports = async (req, res) => {
       const paid = ['cash', 'transfer', 'pos', 'unpaid'].includes(b.paid) ? b.paid : 'cash';
       const q = quote(b.room, b.checkIn, b.checkOut, 'walkin', String(b.option || ''));
       await sb(`bookings?status=eq.pending&hold_expires_at=lt.${new Date().toISOString()}`, { method: 'PATCH', body: { status: 'expired' } });
+      // The customer made up his mind: a front-desk hold on the same apartment and dates is released so the booking can go ahead.
+      await sb(`bookings?room=eq.${encodeURIComponent(b.room)}&channel=eq.hold&status=eq.pending&check_in=lt.${b.checkOut}&check_out=gt.${b.checkIn}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'expired' } });
       const reference = 'PA-W-' + crypto.randomBytes(6).toString('hex').toUpperCase();
       const name = first + ' ' + last;
       const row = {
@@ -144,6 +147,40 @@ module.exports = async (req, res) => {
       await logAction(user, 'walk-in booking', `${reference}: ${name}, ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}, ${naira(q.total)}, ${paid}`);
       await alertOwner(`WALK-IN booked: ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}`, `${name} (${phone}) booked ${ROOMS[b.room].name} from ${fd(b.checkIn)} to ${fd(b.checkOut)} at reception. Recorded by ${user.name}. Payment: ${paid}. Reference ${reference}. Total ${naira(q.total)} incl. caution fee. These dates are now blocked on the website.`);
       return json(res, 200, { reference, total: q.total, nights: q.nights, birthdayOn: bdayOn || undefined });
+    }
+
+    // Place an apartment on hold for 1 hour (a customer is still deciding). The dates are blocked on the website and at the front desk until it runs out.
+    if (b.action === 'hold') {
+      if (!ROOMS[b.room]) throw bad('Please choose an apartment');
+      if (!isDate(b.checkIn) || !isDate(b.checkOut)) throw bad('Please choose the check-in and check-out dates');
+      const q = quote(b.room, b.checkIn, b.checkOut, 'walkin', String(b.option || ''));
+      const name = clean(b.name, 60), phone = clean(b.phone, 20), note = clean(b.note, 120);
+      await sb(`bookings?status=eq.pending&hold_expires_at=lt.${new Date().toISOString()}`, { method: 'PATCH', body: { status: 'expired' } });
+      const reference = 'PA-H-' + crypto.randomBytes(5).toString('hex').toUpperCase();
+      const until = new Date(Date.now() + HOLD_MIN * 60000).toISOString();
+      const row = {
+        reference, room: b.room, check_in: b.checkIn, check_out: b.checkOut, nights: q.nights, guests: 1,
+        guest_name: name || 'ON HOLD', guest_phone: phone || '-', guest_email: 'hold@priestlyapartments.com',
+        rate: q.rate, caution: q.caution, total: q.total, status: 'pending', hold_expires_at: until, channel: 'hold', recorded_by: user.name,
+        special_requests: ('FRONT DESK HOLD for 1 hour by ' + user.name + (note ? '. ' + note : '')).slice(0, 500)
+      };
+      let ins = await sb('bookings', { method: 'POST', prefer: 'return=minimal', body: row });
+      if (ins.status === 400 && /recorded_by/i.test(JSON.stringify(ins.data || ''))) { delete row.recorded_by; ins = await sb('bookings', { method: 'POST', prefer: 'return=minimal', body: row }); }
+      if (ins.status === 409) throw bad('Those dates are already booked or on hold for this apartment. Please choose other dates.', 409);
+      if (!ins.ok) { console.error('hold insert', ins.status, JSON.stringify(ins.data).slice(0, 200)); throw new Error('hold failed'); }
+      await logAction(user, 'apartment on hold', `${reference}: ${name || 'no name'}, ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}, until ${until}`);
+      return json(res, 200, { reference, until, nights: q.nights });
+    }
+
+    if (b.action === 'hold_release') {
+      const ref = clean(b.reference, 40);
+      const f = await sb(`bookings?select=reference,guest_name,room,check_in,check_out&reference=eq.${encodeURIComponent(ref)}&channel=eq.hold&status=eq.pending&limit=1`);
+      const bk = f.ok && f.data && f.data[0];
+      if (!bk) throw bad('That hold was not found. It may have ended already.', 404);
+      const r = await sb(`bookings?reference=eq.${encodeURIComponent(ref)}&channel=eq.hold&status=eq.pending`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'expired' } });
+      if (!r.ok) throw new Error('release failed');
+      await logAction(user, 'hold released', `${ref}: ${bk.guest_name}, ${bk.room} ${bk.check_in} to ${bk.check_out}`);
+      return json(res, 200, { ok: true });
     }
 
     if (b.action === 'cancel') {

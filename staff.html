@@ -32,7 +32,7 @@ h2.t{font-size:23px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 18px}
 /* legend */
 .lgd{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--mu);margin-top:4px}.lgd span{display:flex;align-items:center;gap:7px}.lgd i{width:14px;height:14px;border-radius:4px;display:inline-block}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:99px;font-size:12.5px;font-weight:700;background:var(--cb);color:var(--cc);white-space:nowrap}.chip:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--cc)}
-.c-overdue{--cc:#b91c1c;--cb:#fee2e2}.c-available{--cc:#15803d;--cb:#dcfce7}.c-inhouse{--cc:#b45309;--cb:#fef3c7}.c-arriving{--cc:#0369a1;--cb:#e0f2fe}.c-departing{--cc:#c2410c;--cb:#ffedd5}.c-upcoming{--cc:#1d4ed8;--cb:#dbeafe}.c-hold{--cc:#6d28d9;--cb:#ede9fe}.c-past{--cc:#475569;--cb:#e2e8f0}
+.c-overdue{--cc:#b91c1c;--cb:#fee2e2}.c-available{--cc:#15803d;--cb:#dcfce7}.c-inhouse{--cc:#b45309;--cb:#fef3c7}.c-arriving{--cc:#0369a1;--cb:#e0f2fe}.c-departing{--cc:#c2410c;--cb:#ffedd5}.c-upcoming{--cc:#1d4ed8;--cb:#dbeafe}.c-hold{--cc:#6d28d9;--cb:#ede9fe}.c-fhold{--cc:#0f766e;--cb:#ccfbf1}.c-past{--cc:#475569;--cb:#e2e8f0}
 .tg{font-size:11px;font-weight:800;letter-spacing:.05em;padding:2px 8px;border-radius:6px;background:#ccfbf1;color:#0f766e;margin-left:6px}.tg.o{background:#e0e7ff;color:#3730a3}
 /* apartment cards */
 .ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
@@ -180,7 +180,8 @@ h2.t{font-size:23px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 18px}
    <div class='f w'><label for='nin'>NIN (11 digits)</label><input id='nin' inputmode='numeric' maxlength='11' autocomplete='off' placeholder='National Identification Number'></div>
    <div class='f w'><label for='bdy'>Guest birthday during the stay (optional) - Alexa will wish them happy birthday</label><input id='bdy' type='date'><span id='bdyh' class='hint' style='font-size:12px;color:#6b7280'></span></div>
    <div class='f w'><label for='nt'>Note (optional)</label><input id='nt' maxlength='200' placeholder='Anything the team should know'></div></div>
-   <div id='nmsg'></div><div class='sbt'><button class='btn p' id='go' style='padding:12px 22px'>Save &amp; print</button><button class='btn' id='go2' style='padding:12px 22px'>Save only</button></div></div></div>
+   <div id='nmsg'></div><div class='sbt'><button class='btn p' id='go' style='padding:12px 22px'>Save &amp; print</button><button class='btn' id='go2' style='padding:12px 22px'>Save only</button></div>
+   <div class='sbt' style='margin-top:6px'><button class='btn' id='hold' type='button' style='padding:12px 22px;border-color:#0d9488;color:#0f766e'>Place on hold for 1 hour</button></div><p class='sub' style='margin:6px 0 0'>For a customer who is still deciding. Choose the apartment and dates (the name and phone are optional). The dates are blocked online and here for 1 hour, then free again by themselves.</p></div></div>
  </div>
   <div class='sm2'><h4>Booking summary</h4><div id='qs'><div class='em' style='padding:10px 0'>Choose an apartment and dates.</div></div></div></div></section>
 
@@ -267,8 +268,8 @@ const hk=id=>(D.housekeeping&&D.housekeeping[id])||{status:'clean'};
 const hkChip=st=>`<span class='chip c-hk${st}'>${HK[st][0]}</span>`;
 const hm=m=>m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m';
 const ft=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
-const ST={overdue:['Still in room (late)','#dc2626'],inhouse:['In-house','#f59e0b'],arriving:['Arriving today','#0ea5e9'],departing:['Departing today','#f97316'],upcoming:['Upcoming','#3b82f6'],hold:['Awaiting payment','#8b5cf6'],past:['Checked out','#94a3b8'],available:['Available','#16a34a']};
-const DESC={overdue:'Guest has not left yet. Mark checked out when they go.',available:'No guest tonight. Ready to book.',inhouse:'Guest is staying tonight.',arriving:'Guest checks in today.',departing:'Guest checks out by 12:00 noon today.',upcoming:'Confirmed booking in the future.',hold:'Guest is paying online. Held for a short time.',past:'Stay completed.'};
+const ST={overdue:['Still in room (late)','#dc2626'],inhouse:['In-house','#f59e0b'],arriving:['Arriving today','#0ea5e9'],departing:['Departing today','#f97316'],upcoming:['Upcoming','#3b82f6'],hold:['Awaiting payment','#8b5cf6'],fhold:['On hold (1 hour)','#0d9488'],past:['Checked out','#94a3b8'],available:['Available','#16a34a']};
+const DESC={overdue:'Guest has not left yet. Mark checked out when they go.',available:'No guest tonight. Ready to book.',inhouse:'Guest is staying tonight.',arriving:'Guest checks in today.',departing:'Guest checks out by 12:00 noon today.',upcoming:'Confirmed booking in the future.',hold:'Guest is paying online. Held for a short time.',fhold:'Held by the front desk for 1 hour while the customer decides.',past:'Stay completed.'};
 const AM=['24/7 power','Hotspot Wi-Fi','Smart TV','Full kitchen','Security & CCTV'];
 const PH={'Executive':'img-09','Standard':'img-11','Executive Self-con':'img-12'};
 const photo=r=>'images/'+(r.id==='kigali'?'img-30':PH[r.tier]||'img-09')+'.jpg';
@@ -283,10 +284,13 @@ function toast(m){const t=$('ts');t.textContent=m;t.classList.add('on');clearTim
 /* ---------- state helpers ---------- */
 // Check-out is 12:00 noon (Lagos time). From noon on the departure day the guest counts as checked out and the apartment is free again.
 const CHECKOUT_HOUR=12,lagosHour=()=>+new Date().toLocaleString('en-GB',{hour:'numeric',hour12:false,timeZone:'Africa/Lagos'})%24,pastCheckout=()=>lagosHour()>=CHECKOUT_HOUR;
-function bstate(b,T){if(b.status==='pending')return'hold';if(b.checked_out_at)return'past';
+function bstate(b,T){if(b.status==='pending')return b.channel==='hold'?'fhold':'hold';if(b.checked_out_at)return'past';
  if(b.late_stay&&b.check_in<T&&(b.check_out<T||(b.check_out===T&&pastCheckout())))return'overdue';
  if(b.check_out<T)return'past';if(b.check_out===T&&b.check_in<T&&pastCheckout()&&!b.late_stay)return'past';if(b.check_in>T)return'upcoming';if(b.check_in===T)return'arriving';if(b.check_out===T)return'departing';return'inhouse'}
 const isWalk=b=>b.channel==='walk-in';
+const isHold=b=>b.channel==='hold'&&b.status==='pending';
+const hhmm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
+const chan=b=>isHold(b)?"<span class='tg' style='background:#ccfbf1;color:#0f766e'>HOLD</span>":isWalk(b)?"<span class='tg'>WALK-IN</span>":"<span class='tg o'>ONLINE</span>";
 function roomState(id){const T=D.today,bs=D.bookings.filter(b=>b.room===id&&b.status!=='cancelled');
  const by=k=>bs.find(b=>bstate(b,T)===k);
  const cur=by('arriving')||by('overdue')||by('inhouse'),dep=by('departing');
@@ -294,7 +298,7 @@ function roomState(id){const T=D.today,bs=D.bookings.filter(b=>b.room===id&&b.st
  if(cur)return{k:bstate(cur,T),b:cur,next:nxt,dep};
  if(dep)return{k:'departing',b:dep,next:nxt};
  return{k:'available',next:nxt}}
-const pay=b=>{if(isWalk(b)){const m=/Payment: (\w+)/.exec(b.special_requests||'');const p=b.payment_method||(m&&m[1]);return p==='unpaid'?'Not yet paid':p==='transfer'?'Bank transfer':p==='pos'?'POS':p==='cash'?'Cash':'Walk-in'}return b.status==='confirmed'?'Paid online':'Awaiting payment'};
+const pay=b=>{if(isWalk(b)){const m=/Payment: (\w+)/.exec(b.special_requests||'');const p=b.payment_method||(m&&m[1]);return p==='unpaid'?'Not yet paid':p==='transfer'?'Bank transfer':p==='pos'?'POS':p==='cash'?'Cash':'Walk-in'}return b.status==='confirmed'?'Paid online':isHold(b)?'On hold, not paid':'Awaiting payment'};
 
 /* ---------- load ---------- */
 async function load(first){
@@ -321,14 +325,14 @@ function stats(){const T=D.today,m=T.slice(0,7),c=counts(),n=D.rooms.length||10;
  $('c1').textContent=naira(mb.reduce((a,b)=>a+b.nights*b.rate,0));$('c1s').textContent=mb.length+' booking'+(mb.length===1?'':'s')+' starting this month, excl. caution fees';
  $('c2').textContent=c.av;$('c2s').textContent='of '+n+' apartments are free tonight';
  $('c3').textContent=c.oc;$('c3s').textContent=D.bookings.filter(b=>['inhouse','arriving','overdue'].includes(bstate(b,T))).reduce((a,b)=>a+(b.guests||1),0)+' guests in-house';
- const hp=D.bookings.filter(b=>b.status==='pending');$('c4').textContent=naira(hp.reduce((a,b)=>a+b.total,0));$('c4s').textContent=hp.length+' online hold'+(hp.length===1?'':'s')+' in progress';
+ const hp=D.bookings.filter(b=>b.status==='pending'&&b.channel!=='hold');$('c4').textContent=naira(hp.reduce((a,b)=>a+b.total,0));$('c4s').textContent=hp.length+' online hold'+(hp.length===1?'':'s')+' in progress';
  $('k1').textContent=c.ar;$('k2').textContent=c.de;$('k3').textContent=Math.round(c.oc/n*100)+'%';
  const cur=D.bookings.filter(b=>bstate(b,T)!=='past').length;$('nres').textContent=cur}
 function tiles(){const c=counts();
  const T=[['av','Available tonight',c.av,'ok','available'],['oc','Occupied',c.oc,'bed','inhouse'],['ar','Arriving today',c.ar,'in','arriving'],['de','Departing today',c.de,'ot','departing'],['re','Reserved ahead',c.re,'cal','upcoming'],['ho','Awaiting payment',c.ho,'clk','hold'],['hc','Clean',c.hc,'spark','hk'],['hd','Needs cleaning',c.hd,'warn','hk'],['hm','Maintenance',c.hm,'tool','hk']];
  $('tiles').innerHTML=T.map(t=>`<div class='tile t-${t[0]}' data-k='${t[4]}'><div class='ib'>${icon(t[3])}</div><div><b>${t[2]}</b><span>${t[1]}</span></div></div>`).join('');
- const L=['available','inhouse','arriving','departing','overdue','upcoming','hold'].map(k=>`<span><i style='background:${ST[k][1]}'></i><b>${ST[k][0]}</b> - ${DESC[k]}</span>`).join('');
- $('lgd').innerHTML=L;$('lgd2').innerHTML=['inhouse','arriving','departing','overdue','upcoming','hold'].map(k=>`<span><i style='background:${ST[k][1]}'></i>${ST[k][0]}</span>`).join('')+`<span><i style='background:#fff;border:2px solid #14b8a6'></i>WALK-IN (teal edge)</span>`;
+ const L=['available','inhouse','arriving','departing','overdue','upcoming','hold','fhold'].map(k=>`<span><i style='background:${ST[k][1]}'></i><b>${ST[k][0]}</b> - ${DESC[k]}</span>`).join('');
+ $('lgd').innerHTML=L;$('lgd2').innerHTML=['inhouse','arriving','departing','overdue','upcoming','hold','fhold'].map(k=>`<span><i style='background:${ST[k][1]}'></i>${ST[k][0]}</span>`).join('')+`<span><i style='background:#fff;border:2px solid #14b8a6'></i>WALK-IN (teal edge)</span>`;
  $('gl').innerHTML=['clean','dirty','maintenance'].map(k=>`<p style='margin:9px 0'>${hkChip(k)} <span class='sub' style='margin:0 0 0 6px'>${{clean:'Ready for the next guest.',dirty:'Guest has left. Housekeeping needed.',maintenance:'Something needs repair. Do not give to a guest until fixed.'}[k]}</span></p>`).join('')+['available','inhouse','arriving','departing','upcoming','hold','past'].map(k=>`<p style='margin:9px 0'>${chip(k)} <span class='sub' style='margin:0 0 0 6px'>${DESC[k]}</span></p>`).join('')}
 function todayList(){const T=D.today,a=D.bookings.filter(b=>b.check_in===T&&b.status==='confirmed'),o=D.bookings.filter(b=>(b.check_out===T||bstate(b,T)==='overdue')&&b.status==='confirmed');
  const row=(b,k)=>`<tr class='r' data-ref='${esc(b.reference)}'><td><b>${esc(b.guest_name)}</b>${isWalk(b)?"<span class='tg'>WALK-IN</span>":''}<small>${esc(b.guest_phone||'')}</small></td><td>${esc(roomName[b.room]||b.room)}</td><td>${fs(b.check_in)} &rarr; ${fs(b.check_out)}</td><td>${chip(k)}</td></tr>`;
@@ -338,7 +342,7 @@ function todayList(){const T=D.today,a=D.bookings.filter(b=>b.check_in===T&&b.st
 function hkRow(r){const h=hk(r.id);return `<div class='hkr'>${hkChip(h.status)}<select data-hk='${r.id}' aria-label='Cleaning status'>${Object.keys(HK).map(k=>`<option value='${k}'${k===h.status?' selected':''}>${HK[k][0]}</option>`).join('')}</select>${h.note?`<small>${esc(h.note)}</small>`:''}${h.updated_by?`<small>Updated by ${esc(h.updated_by)}, ${ft(h.updated_at)}</small>`:''}</div>`}
 function aptCards(){$('ag').innerHTML=D.rooms.map(r=>{const s=roomState(r.id),col=ST[s.k][1],b=s.b,n=s.next;
  let note;if(b)note=`<b>${esc(b.guest_name)}${isWalk(b)?"<span class='tg'>WALK-IN</span>":''}</b><small>${fs(b.check_in)} &rarr; ${fs(b.check_out)} &middot; ${b.guests||1} guest${(b.guests||1)>1?'s':''}</small>`;else note=`<b>${s.k==='available'?'Free tonight':''}</b><small>${DESC[s.k]}</small>`;
- const nx=n?`<small style='display:block;margin-top:4px;color:${ST[bstate(n,D.today)==='hold'?'hold':'upcoming'][1]}'>Next: ${fs(n.check_in)} &rarr; ${fs(n.check_out)} (${esc(n.guest_name)})</small>`:`<small style='display:block;margin-top:4px'>No further bookings.</small>`;
+ const nx=n?`<small style='display:block;margin-top:4px;color:${ST[['hold','fhold'].includes(bstate(n,D.today))?bstate(n,D.today):'upcoming'][1]}'>Next: ${fs(n.check_in)} &rarr; ${fs(n.check_out)} (${esc(n.guest_name)})</small>`:`<small style='display:block;margin-top:4px'>No further bookings.</small>`;
  return `<div class='ac' style='--sc:${col}'><div class='im' style="background-image:url('${photo(r)}')">${chip(s.k)}<span class='tr'>${esc(r.tier)}</span></div><div class='bd'><h4>${esc(r.name)}<small>${naira(r.rate)}/night</small></h4>
  <div class='am'><span>${/Self/.test(r.tier)?'Self-contained':'2 bedrooms'}</span>${AM.map(a=>`<span>${a}</span>`).join('')}</div>
  <div class='nt'>${note}${nx}</div><small style='color:var(--mu)'>Caution fee ${naira(r.caution)} (refundable)</small>${hkRow(r)}</div>
@@ -353,7 +357,7 @@ function calendar(){const s=calStart,T=D.today,W=DAYS*CW;let h=`<div class='cg' 
   for(let i=0;i<DAYS;i++){const d=addD(s,i);h+=`<div class='cd${d===T?' td':''}' data-r='${r.id}' data-d='${d}'></div>`}
   D.bookings.filter(b=>b.room===r.id).forEach(b=>{const L=Math.max(0,(dn(b.check_in)-dn(s)+.5)*CW),R=Math.min(W,(dn(b.check_out)-dn(s)+.5)*CW);if(R<=0||L>=W||R<=L)return;
    const k=bstate(b,T),col=ST[k==='past'?'past':k][1];
-   h+=`<div class='bar${k==='hold'?' hold':''}${isWalk(b)?' wk':''}' data-ref='${esc(b.reference)}' style='left:${178+L}px;width:${R-L-2}px;background:${col}' title='${esc(b.guest_name)} - ${ST[k][0]}'><b>${esc(b.guest_name)}</b>${fs(b.check_in)} - ${fs(b.check_out)}</div>`});
+   h+=`<div class='bar${k==='hold'||k==='fhold'?' hold':''}${isWalk(b)?' wk':''}' data-ref='${esc(b.reference)}' style='left:${178+L}px;width:${R-L-2}px;background:${col}' title='${esc(b.guest_name)} - ${ST[k][0]}'><b>${esc(b.guest_name)}</b>${fs(b.check_in)} - ${fs(b.check_out)}</div>`});
   h+='</div>'});
  const ti=dn(T)-dn(s);if(ti>=0&&ti<DAYS)h+=`<div class='tm' style='left:${178+(ti+.5)*CW}px'></div>`;
  $('cw').innerHTML=h+'</div>'}
@@ -367,34 +371,35 @@ function resList(){const T=D.today,q=$('rq').value.trim().toLowerCase(),rm=$('rr
 function resTable(){const L=resList();
  const toPrint=x=>x.b.status==='confirmed'&&!x.b.printed_at&&x.b.check_out>=D.today;
  const cnt=k=>L.filter(x=>k==='cur'?x.k!=='past':k==='all'?true:k==='print'?toPrint(x):x.k===k).length;
- const T=[['cur','Current & upcoming'],...(D.tracking?[['print','To print']]:[]),['inhouse','In-house'],['arriving','Arriving today'],['departing','Departing today'],['upcoming','Upcoming'],['hold','Awaiting payment'],['past','Checked out'],['all','All']];
+ const T=[['cur','Current & upcoming'],...(D.tracking?[['print','To print']]:[]),['inhouse','In-house'],['arriving','Arriving today'],['departing','Departing today'],['upcoming','Upcoming'],['hold','Awaiting payment'],['fhold','On hold'],['past','Checked out'],['all','All']];
  $('rtabs').innerHTML=T.map(t=>`<button class='${tab===t[0]?'on':''}' data-t='${t[0]}'>${t[1]}<em>${cnt(t[0])}</em></button>`).join('');
  const rows=L.filter(x=>tab==='cur'?x.k!=='past':tab==='all'?true:tab==='print'?toPrint(x):x.k===tab);
  const sorted=tab==='past'||tab==='all'?rows.slice().sort((a,b)=>a.b.check_in<b.b.check_in?1:-1):rows;
- $('rb').innerHTML=sorted.length?sorted.map(x=>{const b=x.b;return `<tr class='r' data-ref='${esc(b.reference)}'><td><b>${esc(b.guest_name)}</b><small>${esc(b.guest_phone||'')}</small></td><td>${esc(roomName[b.room]||b.room)}</td><td>${fs(b.check_in)} &rarr; ${fs(b.check_out)}<small>${b.nights} night${b.nights>1?'s':''}</small></td><td>${b.guests||1}</td><td>${naira(b.total)}<small>${esc(pay(b))}</small></td><td>${isWalk(b)?"<span class='tg'>WALK-IN</span>":"<span class='tg o'>ONLINE</span>"}</td><td>${chip(x.k)}${D.tracking&&x.b.status==='confirmed'?(x.b.printed_at?"<span class='tg' style='background:#f1f5f9;color:#64748b'>PRINTED</span>":"<span class='tg' style='background:#ffedd5;color:#c2410c'>TO PRINT</span>"):''}</td></tr>`}).join(''):`<tr><td colspan='7' class='em'>No reservations match.</td></tr>`}
+ $('rb').innerHTML=sorted.length?sorted.map(x=>{const b=x.b;return `<tr class='r' data-ref='${esc(b.reference)}'><td><b>${esc(b.guest_name)}</b><small>${esc(b.guest_phone||'')}</small></td><td>${esc(roomName[b.room]||b.room)}</td><td>${fs(b.check_in)} &rarr; ${fs(b.check_out)}<small>${b.nights} night${b.nights>1?'s':''}</small></td><td>${b.guests||1}</td><td>${naira(b.total)}<small>${esc(pay(b))}</small></td><td>${chan(b)}</td><td>${chip(x.k)}${isHold(b)&&b.hold_expires_at?`<small>until ${hhmm(b.hold_expires_at)}</small>`:''}${D.tracking&&x.b.status==='confirmed'?(x.b.printed_at?"<span class='tg' style='background:#f1f5f9;color:#64748b'>PRINTED</span>":"<span class='tg' style='background:#ffedd5;color:#c2410c'>TO PRINT</span>"):''}</td></tr>`}).join(''):`<tr><td colspan='7' class='em'>No reservations match.</td></tr>`}
 
 /* ---------- drawer ---------- */
 function openB(ref){const b=D.bookings.find(x=>x.reference===ref);if(!b)return;const k=bstate(b,D.today),r=D.rooms.find(x=>x.id===b.room)||{};
  $('dt').textContent=b.guest_name;$('ds').textContent=(roomName[b.room]||b.room)+' - '+b.reference;
  const ph=String(b.guest_phone||'').replace(/[^\d+]/g,''),wa=ph.replace(/^\+/,'').replace(/^0/,'234');
  const em=b.guest_email&&!/walk-in@/.test(b.guest_email)?b.guest_email:'-';
- $('dbody').innerHTML=`<p style='margin:0 0 6px'>${chip(k)} ${isWalk(b)?"<span class='tg'>WALK-IN</span>":"<span class='tg o'>ONLINE</span>"}</p>
+ $('dbody').innerHTML=`<p style='margin:0 0 6px'>${chip(k)} ${chan(b)}${isHold(b)&&b.hold_expires_at?` <small>Held until ${hhmm(b.hold_expires_at)} (1 hour). After that the dates are free again.</small>`:''}</p>
  <h5>Stay</h5><dl class='kv'><dt>Apartment</dt><dd>${esc(roomName[b.room]||b.room)} (${esc(r.tier||'')})</dd><dt>Check-in</dt><dd>${fd(b.check_in)}</dd><dt>Check-out</dt><dd>${fd(b.check_out)} by 12:00 noon</dd><dt>Nights</dt><dd>${b.nights}</dd><dt>Guests</dt><dd>${b.guests||1}</dd></dl>
  <h5>Guest</h5><dl class='kv'><dt>Name</dt><dd>${esc(b.guest_name)}</dd><dt>Phone</dt><dd>${esc(b.guest_phone||'-')}</dd><dt>Email</dt><dd>${esc(em)}</dd>${b.gender?`<dt>Sex</dt><dd>${esc(b.gender)}</dd>`:''}${b.birth_date?`<dt>Date of birth</dt><dd>${fd(b.birth_date)}</dd>`:''}${b.home_address?`<dt>Address</dt><dd>${esc(b.home_address)}${b.city?', '+esc(b.city):''}${b.state?', '+esc(b.state):''}</dd>`:''}${b.nin_last4?`<dt>NIN</dt><dd><span id='ninv'>&bull;&bull;&bull;&bull;&bull;&bull;&bull;${esc(b.nin_last4)}</span>${isAdmin()?` <button class='btn sm' data-nin='${esc(b.reference)}'>Show</button>`:''}</dd>`:''}${b.recorded_by?`<dt>Recorded by</dt><dd>${esc(b.recorded_by)}</dd>`:''}</dl>
  <div class='lk'>${ph?`<a class='btn sm' href='tel:${esc(ph)}'>Call</a><a class='btn sm' target='_blank' rel='noopener' href='https://wa.me/${esc(wa)}'>WhatsApp</a>`:''}</div>
  <h5>Payment</h5><dl class='kv'><dt>Rate</dt><dd>${naira(b.rate)} x ${b.nights}</dd><dt>Caution fee</dt><dd>${naira(b.caution)} (refundable)</dd><dt>Total</dt><dd>${naira(b.total)}</dd><dt>Status</dt><dd>${esc(pay(b))}</dd></dl>
  ${b.special_requests?`<h5>Notes &amp; requests</h5><p style='margin:0;white-space:pre-wrap;font-size:14.5px'>${esc(b.special_requests)}</p>`:''}
- <h5>Actions</h5><div class='lk' style='margin-top:0'>${can('stay')&&D.stay&&b.status==='confirmed'?(['inhouse','arriving','departing','overdue'].includes(k)?`<button class='btn sm p' data-co='${esc(b.reference)}'>Mark checked out now</button>`:'')+(['inhouse','departing','overdue'].includes(k)?`<button class='btn sm p' data-ex='${esc(b.reference)}'>Extend stay</button>`:'')+(['departing','past'].includes(k)&&b.check_out===D.today&&!b.checked_out_at&&!b.late_stay?`<button class='btn sm' data-late='${esc(b.reference)}'>Guest still in room</button>`:'')+(b.late_stay&&!b.checked_out_at&&k!=='overdue'?`<button class='btn sm' data-late-off='${esc(b.reference)}'>Clear late stay</button>`:''):''}${can('stay')&&b.status==='confirmed'&&k!=='past'?`<button class='btn sm' data-bd='${esc(b.reference)}'>${b.birthday_on?'&#127874; Birthday '+esc(fd(b.birthday_on))+' (change)':'&#127874; Guest birthday'}</button>`:''}${can('print')?`<button class='btn sm p' data-pr='${esc(b.reference)}'>Print registration card${b.printed_at?' (printed before)':''}</button><button class='btn sm' data-dc='${esc(b.room)}'>${icon('key')}Door code</button><a class='btn sm' href='card.html' target='_blank' rel='noopener'>Welcome card &amp; Wi-Fi</a>`:''}${can('request')&&isWalk(b)&&b.status==='confirmed'&&k!=='past'?((can('cancel_any')||(b.recorded_by===ME.name&&Date.now()-Date.parse(b.created_at)<3600e3))?`<button class='btn sm dg' data-cx='${esc(b.reference)}'>Cancel walk-in</button>`:(rqOpen(b.reference)?`<button class='btn sm' disabled>Request sent, waiting for admin</button>`:`<button class='btn sm dg' data-rq='${esc(b.reference)}'>Ask admin to cancel or correct</button>`)):''}</div>
+ <h5>Actions</h5><div class='lk' style='margin-top:0'>${can('book')&&isHold(b)?`<button class='btn sm p' data-hb='${esc(b.reference)}'>Book this now</button><button class='btn sm' data-hr='${esc(b.reference)}'>Release hold</button>`:''}${can('stay')&&D.stay&&b.status==='confirmed'?(['inhouse','arriving','departing','overdue'].includes(k)?`<button class='btn sm p' data-co='${esc(b.reference)}'>Mark checked out now</button>`:'')+(['inhouse','departing','overdue'].includes(k)?`<button class='btn sm p' data-ex='${esc(b.reference)}'>Extend stay</button>`:'')+(['departing','past'].includes(k)&&b.check_out===D.today&&!b.checked_out_at&&!b.late_stay?`<button class='btn sm' data-late='${esc(b.reference)}'>Guest still in room</button>`:'')+(b.late_stay&&!b.checked_out_at&&k!=='overdue'?`<button class='btn sm' data-late-off='${esc(b.reference)}'>Clear late stay</button>`:''):''}${can('stay')&&b.status==='confirmed'&&k!=='past'?`<button class='btn sm' data-bd='${esc(b.reference)}'>${b.birthday_on?'&#127874; Birthday '+esc(fd(b.birthday_on))+' (change)':'&#127874; Guest birthday'}</button>`:''}${can('print')?`<button class='btn sm p' data-pr='${esc(b.reference)}'>Print registration card${b.printed_at?' (printed before)':''}</button><button class='btn sm' data-dc='${esc(b.room)}'>${icon('key')}Door code</button><a class='btn sm' href='card.html' target='_blank' rel='noopener'>Welcome card &amp; Wi-Fi</a>`:''}${can('request')&&isWalk(b)&&b.status==='confirmed'&&k!=='past'?((can('cancel_any')||(b.recorded_by===ME.name&&Date.now()-Date.parse(b.created_at)<3600e3))?`<button class='btn sm dg' data-cx='${esc(b.reference)}'>Cancel walk-in</button>`:(rqOpen(b.reference)?`<button class='btn sm' disabled>Request sent, waiting for admin</button>`:`<button class='btn sm dg' data-rq='${esc(b.reference)}'>Ask admin to cancel or correct</button>`)):''}</div>
  <p class='sub' style='margin:16px 0 0;font-size:12.5px'>Booked ${new Date(b.created_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Lagos'})}</p>`;
  $('dr').classList.add('on');$('ov').classList.add('on')}
 function closeAll(){$('dr').classList.remove('on');$('ov').classList.remove('on');$('md').classList.remove('on');$('side').classList.remove('on')}
 
 /* ---------- walk-in form ---------- */
 function fillRooms(){$('room').innerHTML=`<option value=''>Choose an apartment</option>`+D.rooms.map(r=>`<option value='${r.id}'>${esc(r.name)} - ${esc(r.tier)} - ${naira(r.rate)} per night</option>`).join('');$('rr').innerHTML=`<option value=''>All apartments</option>`+D.rooms.map(r=>`<option value='${r.id}'>${esc(r.name)}</option>`).join('')}
-const rbk=id=>D.bookings.filter(b=>b.room===id&&b.status!=='cancelled'&&b.check_out>D.today);
+let HOLDREF='';
+const rbk=id=>D.bookings.filter(b=>b.room===id&&b.status!=='cancelled'&&b.reference!==HOLDREF&&b.check_out>D.today);
 const nightTaken=(id,d)=>rbk(id).some(b=>d>=b.check_in&&d<b.check_out);
 const maxOut=(id,ci)=>{let m=addD(ci,30);rbk(id).forEach(b=>{if(b.check_in>=ci&&b.check_in<m)m=b.check_in});return m};
-function conflict(){const id=$('room').value,ci=$('ci').value,co=$('co').value;if(!id||!ci||!co)return null;return D.bookings.find(b=>b.room===id&&b.status!=='cancelled'&&b.check_in<co&&b.check_out>ci)}
+function conflict(){const id=$('room').value,ci=$('ci').value,co=$('co').value;if(!id||!ci||!co)return null;return D.bookings.find(b=>b.room===id&&b.status!=='cancelled'&&b.reference!==HOLDREF&&b.check_in<co&&b.check_out>ci)}
 function renderPk(){const id=$('room').value;
  if(!id){$('pk').innerHTML=`<div class='em' style='padding:20px 0'>Choose an apartment first to see its free dates.</div>`;$('psel').innerHTML='';return}
  if(!pv)pv=D.today.slice(0,7);const [y,m]=pv.split('-').map(Number),f=new Date(Date.UTC(y,m-1,1)),sw=(f.getUTCDay()+6)%7,dim=new Date(Date.UTC(y,m,0)).getUTCDate();
@@ -582,7 +587,7 @@ async function saveBooking(print){$('nmsg').innerHTML='';const b1=$('go'),b2=$('
  const c={room:$('room').value,option:$('ropw').hidden?'':$('rop').value,checkIn:$('ci').value,checkOut:$('co').value,lastName:$('ln').value.trim(),firstName:$('fn').value.trim(),birthDate:$('bd').value,sex:$('sx').value,address:$('ad').value.trim(),city:$('cy').value.trim(),state:$('st').value.trim(),phone:$('ph').value.trim(),email:$('em').value.trim(),nin:$('nin').value.replace(/\s/g,''),guests:$('gu').value,paid:$('pd').value,note:$('nt').value.trim(),birthdayOn:$('bdy').value};
  const r=await call(Object.assign({action:'create'},c));c.reference=r.reference;lastCard=c;
  $('nmsg').innerHTML=`<div class='mg k'>Saved. Reference ${esc(r.reference)} (${r.nights} night${r.nights>1?'s':''}, total ${naira(r.total)}). These dates are now blocked on the website. <button class='btn sm' id='rp' type='button' style='margin-left:8px'>Print again</button></div>`;$('rp').onclick=()=>printCard(lastCard);
- ['ln','fn','bd','sx','ad','cy','st','ph','em','nin','nt','bdy'].forEach(i=>$(i).value='');$('bdyh').textContent='';BDY_EDIT=false;$('gu').value=1;$('ci').value='';$('co').value='';await load();renderPk();summary();
+ ['ln','fn','bd','sx','ad','cy','st','ph','em','nin','nt','bdy'].forEach(i=>$(i).value='');$('bdyh').textContent='';BDY_EDIT=false;$('gu').value=1;$('ci').value='';$('co').value='';HOLDREF='';await load();renderPk();summary();
  if(print){printCard(c);call({action:'printed',reference:r.reference}).then(()=>load()).catch(()=>{})}}
  catch(e){$('nmsg').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}b1.disabled=b2.disabled=false}
 let BDY_EDIT=false;
@@ -591,6 +596,17 @@ function bdySuggest(){const ci=$('ci').value,co=$('co').value,dob=$('bd').value,
  const y1=+ci.slice(0,4),y2=+co.slice(0,4);for(let y=y1;y<=y2;y++){const d=y+dob.slice(4);if(d>=ci&&d<co){box.value=d;h.textContent=' Filled in from the date of birth. Clear it if it is not their birthday.';return}}
  if(box.value&&!BDY_EDIT){box.value='';h.textContent=''}}
 ['ci','co','bd'].forEach(i=>$(i).addEventListener('change',bdySuggest));$('bdy').addEventListener('change',()=>{BDY_EDIT=true;$('bdyh').textContent=''});
+async function placeHold(){const b=$('hold');b.disabled=true;$('nmsg').innerHTML='';try{
+ const nm=($('fn').value.trim()+' '+$('ln').value.trim()).trim();
+ const r=await call({action:'hold',room:$('room').value,option:$('ropw').hidden?'':$('rop').value,checkIn:$('ci').value,checkOut:$('co').value,name:nm,phone:$('ph').value.trim(),note:$('nt').value.trim()});
+ $('nmsg').innerHTML=`<div class='mg k'>On hold until ${hhmm(r.until)}. The dates are blocked online and at the front desk until then. Open it from Reservations (On hold) to book it or release it.</div>`;
+ $('ci').value='';$('co').value='';await load();renderPk();summary()}catch(e){$('nmsg').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}b.disabled=false}
+$('hold').onclick=placeHold;
+document.addEventListener('click',async e=>{const hb=e.target.closest('[data-hb]'),hr=e.target.closest('[data-hr]');
+ if(hr){hr.disabled=true;try{await call({action:'hold_release',reference:hr.dataset.hr});toast('Hold released. The dates are free again.');closeAll();await load()}catch(x){toast(x.message);hr.disabled=false}return}
+ if(hb){const x=D.bookings.find(y=>y.reference===hb.dataset.hb);if(!x)return;HOLDREF=x.reference;closeAll();go('new');$('room').value=x.room;setOpt();$('ci').value=x.check_in;$('co').value=x.check_out;pv=x.check_in.slice(0,7);
+  const nm=/^ON HOLD$/i.test(x.guest_name)?'':x.guest_name.split(' ');if(nm){$('fn').value=nm[0]||'';$('ln').value=nm.slice(1).join(' ')}if(x.guest_phone&&x.guest_phone!=='-')$('ph').value=x.guest_phone;
+  renderPk();summary();toast('Fill in the rest of the details and save. The hold is released when you save.')}});
 $('go').onclick=()=>saveBooking(true);$('go2').onclick=()=>saveBooking(false);
 let SHC='';
 async function signin(){const st=SHC;PIN=$('pin').value.trim();$('lge').innerHTML='';if(!PIN)return;$('lgo').disabled=true;
