@@ -136,9 +136,14 @@ module.exports = async (req, res) => {
       if (ins.status === 409) throw bad('Those dates are already booked for this apartment (online or at reception). Please choose other dates.', 409);
       if (ins.status === 400 && JSON.stringify(ins.data || '').match(/column|schema/i)) throw bad(SETUP, 503);
       if (!ins.ok) { console.error('walkin insert', ins.status, JSON.stringify(ins.data).slice(0, 200)); throw new Error('insert failed'); }
+      // Optional: guest birthday during the stay, so Alexa wishes them happy birthday. Saved after the booking so an older database never blocks a booking.
+      let bdayOn = String(b.birthdayOn || '');
+      if (isDate(bdayOn) && bdayOn >= b.checkIn && bdayOn < b.checkOut) {
+        try { const pr = await sb(`bookings?reference=eq.${reference}`, { method: 'PATCH', prefer: 'return=minimal', body: { birthday_on: bdayOn, birthday_greeted_on: null } }); if (!pr.ok) bdayOn = ''; } catch (e) { bdayOn = ''; }
+      } else bdayOn = '';
       await logAction(user, 'walk-in booking', `${reference}: ${name}, ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}, ${naira(q.total)}, ${paid}`);
       await alertOwner(`WALK-IN booked: ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}`, `${name} (${phone}) booked ${ROOMS[b.room].name} from ${fd(b.checkIn)} to ${fd(b.checkOut)} at reception. Recorded by ${user.name}. Payment: ${paid}. Reference ${reference}. Total ${naira(q.total)} incl. caution fee. These dates are now blocked on the website.`);
-      return json(res, 200, { reference, total: q.total, nights: q.nights });
+      return json(res, 200, { reference, total: q.total, nights: q.nights, birthdayOn: bdayOn || undefined });
     }
 
     if (b.action === 'cancel') {

@@ -37,16 +37,28 @@ const fullWelcome = (name, room, checkOut, extra) =>
   `You can also ask me to open the curtains or adjust the air conditioner at any time. ` +
   `If you need any help at all, please contact the front desk on ${PHONES}. ` +
   `Enjoy your stay at Priestly Apartments.`;
-// Seasonal greeting, worked out from the date (Lagos day). Add more seasons here if you like.
+// Seasonal greeting, worked out from the date (Lagos day).
 //   1 to 24 December: Christmas season wish, added to the first welcome of the stay.
 //   25 December: "Merry Christmas" in every greeting that day.
+//   26 to 30 December: Christmas and a happy new year ahead, in the first welcome.
+//   31 December: "Happy New Year in advance" in every greeting that day.
+//   1 January: "Happy New Year" in every greeting that day.
+//   2 to 7 January: new-year season wish in the first welcome.
 const MONTH_DAY = day => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day || '')); return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : [0, 0]; };
 const isChristmas = day => { const [m, d] = MONTH_DAY(day); return m === 12 && d === 25; };
+const isNewYearEve = day => { const [m, d] = MONTH_DAY(day); return m === 12 && d === 31; };
+const isNewYearDay = day => { const [m, d] = MONTH_DAY(day); return m === 1 && d === 1; };
 const CHRISTMAS = 'Merry Christmas, and a very happy Christmas from everyone at Priestly Apartments! We wish you a joyful day with your loved ones.';
+const NEW_YEAR_EVE = 'Happy New Year in advance from everyone at Priestly Apartments! We wish you a wonderful end to the year and a prosperous new year ahead.';
+const NEW_YEAR = 'Happy New Year from everyone at Priestly Apartments! We wish you a happy, healthy and prosperous new year.';
+// Said in every greeting on these days (not only the first welcome)
+const dayLead = day => isChristmas(day) ? CHRISTMAS : isNewYearEve(day) ? NEW_YEAR_EVE : isNewYearDay(day) ? NEW_YEAR : '';
 const seasonLine = day => {
   const [m, d] = MONTH_DAY(day);
-  if (m === 12 && d === 25) return CHRISTMAS;
+  const lead = dayLead(day); if (lead) return lead;
   if (m === 12 && d < 25) return 'It is the Christmas season at Priestly Apartments, and we wish you a happy, restful stay and a wonderful Christmas.';
+  if (m === 12 && d >= 26 && d <= 30) return 'We hope you had a lovely Christmas, and we wish you a happy and prosperous new year ahead.';
+  if (m === 1 && d >= 2 && d <= 7) return 'Happy new year from Priestly Apartments! We wish you a wonderful year, and a restful stay with us.';
   return '';
 };
 const birthdayLine = name => `Happy birthday, ${name}! Everyone at Priestly Apartments wishes you a wonderful day, and we are so happy that you are spending it with us.`;
@@ -85,7 +97,7 @@ function decide(bookings, day, hour, nowMs, agoOverride, force) {
   const mins = agoOverride !== undefined ? agoOverride : (now - last) / 60000;
   if (mins < QUIET_MIN) return none;                            // spoke recently: stay quiet
   const patch = withBday({ last_event_at: iso });
-  const lead = [bday ? birthdayLine(name) : '', isChristmas(day) ? CHRISTMAS : ''].filter(Boolean).join(' ');   // birthday once a day; Merry Christmas all day on the 25th
+  const lead = [bday ? birthdayLine(name) : '', dayLead(day)].filter(Boolean).join(' ');   // birthday once a day; Christmas, New Year's Eve and New Year's Day wishes all day
   if (mins < AWAY_MIN) {                                        // guest has been inside: offer comfort
     return { ref: b.reference, patch, speech: `${lead ? lead + ' ' : ''}Hello ${name}. Would you like me to open the curtains, or turn off the air conditioner? Just say: Alexa, open the curtains. Or: Alexa, turn off the air conditioner.` };
   }

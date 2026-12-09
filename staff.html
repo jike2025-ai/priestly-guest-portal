@@ -178,6 +178,7 @@ h2.t{font-size:23px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 18px}
    <div class='f'><label for='cy'>City</label><input id='cy' autocomplete='off'></div><div class='f'><label for='st'>State</label><input id='st' autocomplete='off'></div>
    <div class='f'><label for='ph'>Phone number</label><input id='ph' inputmode='tel' autocomplete='off'></div><div class='f'><label for='em'>Email address (optional)</label><input id='em' type='email' autocomplete='off'></div>
    <div class='f w'><label for='nin'>NIN (11 digits)</label><input id='nin' inputmode='numeric' maxlength='11' autocomplete='off' placeholder='National Identification Number'></div>
+   <div class='f w'><label for='bdy'>Guest birthday during the stay (optional) - Alexa will wish them happy birthday</label><input id='bdy' type='date'><span id='bdyh' class='hint' style='font-size:12px;color:#6b7280'></span></div>
    <div class='f w'><label for='nt'>Note (optional)</label><input id='nt' maxlength='200' placeholder='Anything the team should know'></div></div>
    <div id='nmsg'></div><div class='sbt'><button class='btn p' id='go' style='padding:12px 22px'>Save &amp; print</button><button class='btn' id='go2' style='padding:12px 22px'>Save only</button></div></div></div>
  </div>
@@ -412,7 +413,7 @@ function pickDate(d){const id=$('room').value,ci=$('ci').value,co=$('co').value;
 function setOpt(){const r=D.rooms.find(x=>x.id===$('room').value);$('ropw').hidden=!(r&&r.option);$('rop').innerHTML=r&&r.option?`<option value=''>Standard 2-bedroom: ${naira(r.rate)} per night</option><option value='${r.option.id}'>${esc(r.option.label)}: ${naira(r.option.rate)} per night</option>`:''}
 const curP=r=>$('ropw').hidden||!r.option||$('rop').value!=='one-bed'?r:{rate:r.option.rate,caution:r.option.caution};
 function onRoom(){setOpt();const c=conflict();if($('ci').value&&(c||!$('room').value)){$('ci').value='';$('co').value=''}renderPk();summary()}
-function summary(){const id=$('room').value,r=D.rooms.find(x=>x.id===id),ci=$('ci').value,co=$('co').value;
+function summary(){try{bdySuggest()}catch(e){}const id=$('room').value,r=D.rooms.find(x=>x.id===id),ci=$('ci').value,co=$('co').value;
  const bk=id?rbk(id).map(b=>fs(b.check_in)+' to '+fs(b.check_out)):[];$('rbk').innerHTML=id?(bk.length?'Booked (crossed out below): '+bk.map(esc).join(' | '):'No upcoming bookings for this apartment.'):'';
  if(!r||!ci||!co||co<=ci){$('qs').innerHTML=`<div class='em' style='padding:10px 0'>Choose an apartment and dates.</div>`;return}
  const P=curP(r),n=dn(co)-dn(ci),sub=n*P.rate,cf=conflict();
@@ -578,12 +579,18 @@ function printCard(c){const r=D.rooms.find(x=>x.id===c.room)||{name:c.room,tier:
 async function stayAct(action,ref,on){try{await call({action,reference:ref,on});toast(action==='checkout'?'Marked as checked out. The apartment is free.':on===false?'Late stay cleared.':'Marked: guest is still in the room.');closeAll();await load()}catch(e){toast(e.message)}}
 async function printBooking(ref){try{const j=await call({action:'card',reference:ref});printCard(cardFrom(j.booking));try{await call({action:'printed',reference:ref});const b=D.bookings.find(x=>x.reference===ref);if(b){b.printed_at=new Date().toISOString();resTable()}}catch(e){toast(e.message)}}catch(e){toast(e.message)}}
 async function saveBooking(print){$('nmsg').innerHTML='';const b1=$('go'),b2=$('go2');b1.disabled=b2.disabled=true;try{
- const c={room:$('room').value,option:$('ropw').hidden?'':$('rop').value,checkIn:$('ci').value,checkOut:$('co').value,lastName:$('ln').value.trim(),firstName:$('fn').value.trim(),birthDate:$('bd').value,sex:$('sx').value,address:$('ad').value.trim(),city:$('cy').value.trim(),state:$('st').value.trim(),phone:$('ph').value.trim(),email:$('em').value.trim(),nin:$('nin').value.replace(/\s/g,''),guests:$('gu').value,paid:$('pd').value,note:$('nt').value.trim()};
+ const c={room:$('room').value,option:$('ropw').hidden?'':$('rop').value,checkIn:$('ci').value,checkOut:$('co').value,lastName:$('ln').value.trim(),firstName:$('fn').value.trim(),birthDate:$('bd').value,sex:$('sx').value,address:$('ad').value.trim(),city:$('cy').value.trim(),state:$('st').value.trim(),phone:$('ph').value.trim(),email:$('em').value.trim(),nin:$('nin').value.replace(/\s/g,''),guests:$('gu').value,paid:$('pd').value,note:$('nt').value.trim(),birthdayOn:$('bdy').value};
  const r=await call(Object.assign({action:'create'},c));c.reference=r.reference;lastCard=c;
  $('nmsg').innerHTML=`<div class='mg k'>Saved. Reference ${esc(r.reference)} (${r.nights} night${r.nights>1?'s':''}, total ${naira(r.total)}). These dates are now blocked on the website. <button class='btn sm' id='rp' type='button' style='margin-left:8px'>Print again</button></div>`;$('rp').onclick=()=>printCard(lastCard);
- ['ln','fn','bd','sx','ad','cy','st','ph','em','nin','nt'].forEach(i=>$(i).value='');$('gu').value=1;$('ci').value='';$('co').value='';await load();renderPk();summary();
+ ['ln','fn','bd','sx','ad','cy','st','ph','em','nin','nt','bdy'].forEach(i=>$(i).value='');$('bdyh').textContent='';BDY_EDIT=false;$('gu').value=1;$('ci').value='';$('co').value='';await load();renderPk();summary();
  if(print){printCard(c);call({action:'printed',reference:r.reference}).then(()=>load()).catch(()=>{})}}
  catch(e){$('nmsg').innerHTML=`<div class='mg e'>${esc(e.message)}</div>`}b1.disabled=b2.disabled=false}
+let BDY_EDIT=false;
+function bdySuggest(){const ci=$('ci').value,co=$('co').value,dob=$('bd').value,box=$('bdy'),h=$('bdyh');if(!box)return;if(ci&&co){box.min=ci;box.max=addD(co,-1)}
+ if(BDY_EDIT||!/^\d{4}-\d{2}-\d{2}$/.test(dob)||!ci||!co||co<=ci)return;
+ const y1=+ci.slice(0,4),y2=+co.slice(0,4);for(let y=y1;y<=y2;y++){const d=y+dob.slice(4);if(d>=ci&&d<co){box.value=d;h.textContent=' Filled in from the date of birth. Clear it if it is not their birthday.';return}}
+ if(box.value&&!BDY_EDIT){box.value='';h.textContent=''}}
+['ci','co','bd'].forEach(i=>$(i).addEventListener('change',bdySuggest));$('bdy').addEventListener('change',()=>{BDY_EDIT=true;$('bdyh').textContent=''});
 $('go').onclick=()=>saveBooking(true);$('go2').onclick=()=>saveBooking(false);
 let SHC='';
 async function signin(){const st=SHC;PIN=$('pin').value.trim();$('lge').innerHTML='';if(!PIN)return;$('lgo').disabled=true;
