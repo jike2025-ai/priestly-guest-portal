@@ -67,6 +67,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <section id='vdb' hidden></section>
 <section id='vfd' hidden></section>
 <section id='vrp' hidden></section>
+<section id='vcl' hidden></section>
 <section id='vt' hidden>
  <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search drinks and food' autocomplete='off'><div class='items' id='its'></div>
   <p style='margin:12px 0 0'><label style='font-size:13.5px' id='finl'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
@@ -80,7 +81,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 const API=(window.PA_CONFIG||{}).API||'',$=id=>document.getElementById(id);
 let PIN='';try{PIN=sessionStorage.getItem('pa_pin')||''}catch(e){}
 let SHID='';try{SHID=(JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftId)||''}catch(e){}
-let DEBTS=[],REP=null,REPDAY='',INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
+let CLS=null,CLSDAY='',DEBTS=[],REP=null,REPDAY='',INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
 const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm=s=>new Date(s).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
@@ -151,17 +152,17 @@ $('prb').onclick=printerModal;
 /* ================= data ================= */
 async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ROOMSL=j.rooms||[];DEBTS=j.debts||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
  if(CUR){const t=TABS.find(x=>x.id===CUR.id);if(t)CUR=t;else CUR=null}draw()}
-const VMAP={home:'va',stock:'vs',store:'vr',req:'vq',debts:'vdb',food:'vfd',rep:'vrp'};
+const VMAP={home:'va',stock:'vs',store:'vr',req:'vq',debts:'vdb',food:'vfd',rep:'vrp',close:'vcl'};
 function draw(){const inTab=!!CUR;$('nv').hidden=inTab;$('vt').hidden=!inTab;$('bk').hidden=!inTab;
  Object.values(VMAP).forEach(id=>{$(id).hidden=inTab||id!==VMAP[VIEW]});
  if(inTab){drawTab();return}
  if((VIEW==='store'||VIEW==='req')&&!ME.store)VIEW='home';
- drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq,debts:drawDebts,food:drawFood,rep:drawRep})[VIEW]()}
+ drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq,debts:drawDebts,food:drawFood,rep:drawRep,close:drawClose})[VIEW]()}
 const pend=()=>REQS.filter(r=>r.status==='pending');
-function drawNav(){const v=[['home','Tabs'],['debts','Debts'],['food',"Today's food"],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}v.push(['rep','Day report']);
+function drawNav(){const v=[['home','Tabs'],['debts','Debts'],['food',"Today's food"],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}v.push(['rep','Day report']);if(ME.close||ME.supervisor)v.push(['close','Close day']);
  $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}${k==='debts'&&DEBTS.length?`<span class='bg'>${DEBTS.length}</span>`:''}</button>`).join('');
  $('stl').hidden=ME.role==='bartender'||ME.role==='waiter';$('finl').parentNode.hidden=!ME.pay;$('mnb').hidden=!ME.manage}
-$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;if(VIEW==='rep')$('vrp').innerHTML='';draw()}};
+$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;if(VIEW==='rep')$('vrp').innerHTML='';if(VIEW==='close')CLS=null;draw()}};
 function drawIH(){const keep=$('wsel').value;$('wsel').innerHTML=`<option value=''>Table, seat or walk-in guest (type a name below)</option>`+ROOMSL.map(r=>{const g=INH.find(x=>x.room===r.id);return g?`<option value='${r.id}'>${esc(r.name)} - ${esc(g.guest)}</option>`:`<option value='${r.id}' disabled>${esc(r.name)} - no guest in the apartment</option>`}).join('');if(keep&&INH.some(x=>x.room===keep))$('wsel').value=keep;wsel()}
 function wsel(){const v=$('wsel').value,g=INH.find(x=>x.room===v);$('ihc').hidden=!g;$('nf').hidden=!!g;if(g){$('ihr').textContent=g.roomName+' (staying now)';$('ihn').textContent=g.guest;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);$('iho').textContent=ex?'Go to their tab':'Open tab for '+g.guest.split(' ')[0]}}
 $('wsel').onchange=wsel;
@@ -269,6 +270,54 @@ function reportOps(r,scope){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t
   L('CASH TO HAND OVER',money(s.cash+s.coll.cash),{b:1});S();s.items.forEach(i=>L(i.qty+' x '+i.name+(i.sec==='Food'?' (food)':''),money(i.amt)));if(s.items.length)S();s.staff.forEach(x=>L(x.name,money(x.total)));if(s.staff.length)S()};
  if(scope==='day'){block('WHOLE DAY',r.all);Object.keys(r.shifts).forEach(k=>block(SHN[k].toUpperCase(),r.shifts[k]))}else block(SHN[scope].toUpperCase(),r.shifts[scope]||{tabs:0,sales:0,cash:0,transfer:0,pos:0,credit:0,coll:{count:0,total:0,cash:0,transfer:0,pos:0},items:[],staff:[]});
  L('Debts not yet paid ('+r.outstanding.count+')',money(r.outstanding.total),{b:1});S();T('Prepared by: '+(ME.name||''));T('');T('Signed: ____________________');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
+
+
+/* ================= close the day: evening shift closes, supervisor approves ================= */
+function closeDefaultDay(){const h=+new Date().toLocaleString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Africa/Lagos'});const t=todayStr();return h<5?new Date(Date.parse(t+'T00:00:00Z')-864e5).toISOString().slice(0,10):t}
+function drawClose(){
+ if(!CLS||CLS.loading!==false){if(CLS&&CLS.loading)return;CLS={loading:true};if(!CLSDAY)CLSDAY=closeDefaultDay();
+  $('vcl').innerHTML=`<div class='em'>Loading...</div>`;
+  call({action:'bar_close_get',day:CLSDAY}).then(j=>{CLS=Object.assign({loading:false},j);drawClose()}).catch(e=>{CLS=null;$('vcl').innerHTML=`<div class='em'>${esc(e.message)}</div>`});return}
+ const c=CLS.close,td=CLS.today,y=new Date(Date.parse(td+'T00:00:00Z')-864e5).toISOString().slice(0,10),open=TABS.length;
+ let box='';
+ if(c){const ap=c.status==='approved',a=c.report.sales.all;
+  box=`<div class='cat'><h4>${esc(CLSDAY)} - ${ap?'Approved':'Closed, waiting for the supervisor'}</h4>
+  <div class='sum'><div><small>Total sales (${a.tabs} tabs)</small><b>${naira(a.sales)}</b></div><div><small>Cash to hand over</small><b>${naira(a.cash+a.coll.cash)}</b></div></div>
+  <p style='color:var(--mu);margin:6px 0'>Closed by ${esc(c.closed_by)} on ${dt(c.closed_at)}.${ap?` Approved by ${esc(c.approved_by)} on ${dt(c.approved_at)}.`:''}</p>
+  <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-clp='1'>Print the closing receipt</button>${!ap&&ME.supervisor?`<button class='btn' data-cla='1'>Approve this day</button>`:''}${ME.supervisor?`<button class='btn' data-clr='1'>Reopen the day</button>`:''}</div></div>`}
+ else{let st='';try{st=JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftType||''}catch(e){}const noev=!ME.supervisor&&st!=='evening';
+  box=`<div class='cat'><h4>Close the day<small>${esc(CLSDAY)}</small></h4>
+  <p style='margin:0 0 8px'>This adds up the whole day (morning and evening shift together), prints the closing receipt with what was sold and what is left at the bar and in the store, and sends it to the supervisor for approval.</p>
+  ${open?`<div class='em' style='margin-bottom:8px'>${open} tab${open>1?'s are':' is'} still open. Close or cancel every open tab first.</div>`:''}
+  ${noev?`<div class='em' style='margin-bottom:8px'>Only the evening shift closes the day. Morning sales are counted together with the evening shift.</div>`:''}<button class='btn p' data-clgo='1' ${open||noev?'disabled':''}>Close the day and print</button></div>`}
+ const pend=ME.supervisor?CLS.recent.filter(x=>x.status==='pending'&&x.day!==CLSDAY):[];
+ const recent=CLS.recent.length?`<div class='cat'><h4>Recent days</h4>${CLS.recent.map(x=>`<div class='rc'><span>${esc(x.day)} - ${x.status==='approved'?'Approved by '+esc(x.approved_by):'Waiting for approval'}</span><button class='btn sm' data-clv='${esc(x.day)}'>Open</button></div>`).join('')}</div>`:'';
+ $('vcl').innerHTML=`<div class='nt'><select id='cld' style='max-width:230px'><option value='${td}' ${CLSDAY===td?'selected':''}>Today (${td})</option><option value='${y}' ${CLSDAY===y?'selected':''}>Yesterday (${y})</option>${CLSDAY!==td&&CLSDAY!==y?`<option value='${esc(CLSDAY)}' selected>${esc(CLSDAY)}</option>`:''}</select></div>`+box+recent}
+function closeOps(c){const snap=c.report,r=snap.sales,a=r.all,w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t:'text',s:asc(s)},x||{})),S=()=>o.push({t:'sep'}),L=(x,y,z)=>lr(x,y,w).forEach(q=>T(q,z));
+ T('PRIESTLY APARTMENTS',{a:1,b:1,z:2});T('BAR - CLOSE OF DAY',{a:1,b:1});T(c.day+'  (morning + evening)',{a:1});T('Closed '+dt(c.closed_at)+' by '+c.closed_by);S();
+ T('1. SALES OF THE DAY',{b:1});L('Total sales ('+a.tabs+' tabs)',money(a.sales),{b:1});L('Paid in cash',money(a.cash));L('Paid by transfer',money(a.transfer));L('Paid by POS',money(a.pos));L('Put on credit',money(a.credit));
+ if(a.coll.count){L('Old debts paid ('+a.coll.count+')',money(a.coll.total))}
+ L('CASH TO HAND OVER',money(a.cash+a.coll.cash),{b:1});
+ ['morning','evening','other'].forEach(k=>{const x=r.shifts[k];if(x)L('  '+SHN[k],money(x.sales))});S();
+ const dr=a.items.filter(i=>i.sec!=='Food'),fd=a.items.filter(i=>i.sec==='Food');let n=0;
+ T('2. ITEMS SOLD - DRINKS',{b:1});if(!dr.length)T('Nothing sold');dr.forEach(i=>L((++n)+'. '+i.qty+' x '+i.name,money(i.amt)));
+ if(dr.length)L('Drinks total',money(dr.reduce((t,i)=>t+i.amt,0)),{b:1});S();
+ T('3. ITEMS SOLD - FOOD',{b:1});n=0;if(!fd.length)T('Nothing sold');fd.forEach(i=>L((++n)+'. '+i.qty+' x '+i.name,money(i.amt)));
+ if(fd.length)L('Food total',money(fd.reduce((t,i)=>t+i.amt,0)),{b:1});S();
+ T('4. REMAINING AT THE BAR',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.bar)));if(!snap.stock.length)T('No stock counts');S();
+ T('5. REMAINING IN THE STORE',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.store)));S();
+ T('6. SALES BY PERSON',{b:1});a.staff.forEach((x,k)=>L((k+1)+'. '+x.name,money(x.total)));if(!a.staff.length)T('None');S();
+ L('Debts not yet paid ('+r.outstanding.count+')',money(r.outstanding.total),{b:1});S();
+ T('Closed by: '+c.closed_by);T('');T('Sign: ____________________');T('');T('Supervisor approved: ______________');T(c.status==='approved'?'Approved by '+c.approved_by+' '+dt(c.approved_at):'WAITING FOR APPROVAL');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
+async function printClose(c){try{const how=await printOps(closeOps(c),false);toast(how==='usb'?'Closing receipt sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}}
+$('vcl').onchange=e=>{if(e.target.id==='cld'){CLSDAY=e.target.value;CLS=null;draw()}};
+$('vcl').onclick=async e=>{const g=e.target.closest('[data-clgo]'),p=e.target.closest('[data-clp]'),a=e.target.closest('[data-cla]'),r=e.target.closest('[data-clr]'),v=e.target.closest('[data-clv]');
+ if(v){CLSDAY=v.dataset.clv;CLS=null;draw();return}
+ if(p){printClose(CLS.close);return}
+ if(g){if(!confirm('Close the day '+CLSDAY+'? No new tabs can be opened after this. Print the receipt when it opens.'))return;g.disabled=true;
+  try{const j=await call({action:'bar_close',day:CLSDAY});toast(j.emailed?'Day closed. Sent to the supervisor.':'Day closed. No supervisor email is saved, so print and hand it over.');CLS=Object.assign({loading:false,today:CLS.today,recent:CLS.recent},{close:j.close});await printClose(j.close);CLS=null;await load()}catch(x){toast(x.message);g.disabled=false}return}
+ if(a){a.disabled=true;try{await call({action:'bar_close_approve',day:CLSDAY});toast('Day approved');CLS=null;draw()}catch(x){toast(x.message);a.disabled=false}return}
+ if(r){if(!confirm('Reopen '+CLSDAY+'? The closing is deleted and the bar can sell again.'))return;r.disabled=true;try{await call({action:'bar_close_reopen',day:CLSDAY});toast('Day reopened');CLS=null;draw()}catch(x){toast(x.message);r.disabled=false}}};
 
 /* ================= stock: what the bar has, the store, refill requests ================= */
 function form(title,sub,fields,okText,fn){modal(`<h3>${title}</h3>${sub?`<p style='margin:0 0 12px;color:var(--mu)'>${sub}</p>`:''}${fields.map(f=>`<label>${f.label}<input id='f_${f.id}' ${f.num?"inputmode='numeric'":''} value="${esc(f.value==null?'':f.value)}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} maxlength='${f.max||120}' autocomplete='off'></label>`).join('')}<div style='display:grid;gap:8px'><button class='btn p' id='fok'>${okText}</button><button class='btn' id='fcl'>Cancel</button></div>`);
