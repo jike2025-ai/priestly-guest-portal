@@ -68,8 +68,9 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 <section id='vfd' hidden></section>
 <section id='vrp' hidden></section>
 <section id='vcl' hidden></section>
+<section id='vgy' hidden></section>
 <section id='vt' hidden>
- <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search drinks and food' autocomplete='off'><div class='items' id='its'></div>
+ <div class='menu'><div class='seg' id='sg'></div><div class='seg' id='cg'></div><input class='q' id='q' placeholder='Search the menu' autocomplete='off'><div class='items' id='its'></div>
   <p style='margin:12px 0 0'><label style='font-size:13.5px' id='finl'><input type='checkbox' id='fin'> Finished mode: tap an item to mark it sold out, tap again to bring it back</label></p></div>
  <div class='ord'><h2 id='ot'></h2><div class='s' id='os'></div><div id='ol'></div><div class='tot'><span>Total</span><span id='otot'></span></div>
   <div class='acts'><button class='btn p' id='snd'>Send to bar</button><button class='btn g' id='pay'>Take payment</button><button class='btn d' id='vd' hidden>Void tab</button><button class='btn' id='dc' hidden>Cancel this tab (opened by mistake)</button></div></div>
@@ -81,7 +82,7 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 const API=(window.PA_CONFIG||{}).API||'',$=id=>document.getElementById(id);
 let PIN='';try{PIN=sessionStorage.getItem('pa_pin')||''}catch(e){}
 let SHID='';try{SHID=(JSON.parse(sessionStorage.getItem('pa_me')||'{}').shiftId)||''}catch(e){}
-let CLS=null,CLSDAY='',DEBTS=[],REP=null,REPDAY='',INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
+let GYM=null,GYF='active',GYQ='',CLS=null,CLSDAY='',DEBTS=[],REP=null,REPDAY='',INH=[],ROOMSL=[],VIEW='home',CATS=[],REQS=[],STOCKON=true,ME={},ITEMS=[],TABS=[],RECENT=[],SUM={count:0,total:0,by:{}},CUR=null,sec='Bar',cat='',busy=0,chain=Promise.resolve();
 const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm=s=>new Date(s).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'});
@@ -152,17 +153,17 @@ $('prb').onclick=printerModal;
 /* ================= data ================= */
 async function load(){const j=await call({action:'bar_load'});ME=j.me;INH=j.inhouse||[];ROOMSL=j.rooms||[];DEBTS=j.debts||[];ITEMS=j.items;CATS=j.cats||[];REQS=j.reqs||[];STOCKON=j.stock!==false;TABS=j.tabs;RECENT=j.recent;SUM=j.summary;$('who').textContent=ME.name;$('mnb').hidden=!ME.manage;$('lg').style.display='none';
  if(CUR){const t=TABS.find(x=>x.id===CUR.id);if(t)CUR=t;else CUR=null}draw()}
-const VMAP={home:'va',stock:'vs',store:'vr',req:'vq',debts:'vdb',food:'vfd',rep:'vrp',close:'vcl'};
+const VMAP={home:'va',stock:'vs',store:'vr',req:'vq',debts:'vdb',food:'vfd',rep:'vrp',close:'vcl',gym:'vgy'};
 function draw(){const inTab=!!CUR;$('nv').hidden=inTab;$('vt').hidden=!inTab;$('bk').hidden=!inTab;
  Object.values(VMAP).forEach(id=>{$(id).hidden=inTab||id!==VMAP[VIEW]});
  if(inTab){drawTab();return}
  if((VIEW==='store'||VIEW==='req')&&!ME.store)VIEW='home';
- drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq,debts:drawDebts,food:drawFood,rep:drawRep,close:drawClose})[VIEW]()}
+ drawNav();({home:drawHome,stock:drawStock,store:drawStore,req:drawReq,debts:drawDebts,food:drawFood,rep:drawRep,close:drawClose,gym:drawGym})[VIEW]()}
 const pend=()=>REQS.filter(r=>r.status==='pending');
-function drawNav(){const v=[['home','Tabs'],['debts','Debts'],['food',"Today's food"],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}v.push(['rep','Day report']);if(ME.close||ME.supervisor)v.push(['close','Close day']);
+function drawNav(){const v=[['home','Tabs'],['debts','Debts'],['food',"Today's food"],['gym','Gym'],['stock','In stock']];if(ME.store){v.push(['store','Store']);v.push(['req','Requests'])}v.push(['rep','Day report']);if(ME.close||ME.supervisor)v.push(['close','Close day']);
  $('nv').innerHTML=v.map(([k,n])=>`<button data-v='${k}' class='${k===VIEW?'on':''}'>${n}${k==='req'&&pend().length?`<span class='bg'>${pend().length}</span>`:''}${k==='debts'&&DEBTS.length?`<span class='bg'>${DEBTS.length}</span>`:''}</button>`).join('');
  $('stl').hidden=ME.role==='bartender'||ME.role==='waiter';$('finl').parentNode.hidden=!ME.pay;$('mnb').hidden=!ME.manage}
-$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;if(VIEW==='rep')$('vrp').innerHTML='';if(VIEW==='close')CLS=null;draw()}};
+$('nv').onclick=e=>{const b=e.target.closest('[data-v]');if(b){VIEW=b.dataset.v;if(VIEW==='rep')$('vrp').innerHTML='';if(VIEW==='close')CLS=null;if(VIEW==='gym')GYM=null;draw()}};
 function drawIH(){const keep=$('wsel').value;$('wsel').innerHTML=`<option value=''>Table, seat or walk-in guest (type a name below)</option>`+ROOMSL.map(r=>{const g=INH.find(x=>x.room===r.id);return g?`<option value='${r.id}'>${esc(r.name)} - ${esc(g.guest)}</option>`:`<option value='${r.id}' disabled>${esc(r.name)} - no guest in the apartment</option>`}).join('');if(keep&&INH.some(x=>x.room===keep))$('wsel').value=keep;wsel()}
 function wsel(){const v=$('wsel').value,g=INH.find(x=>x.room===v);$('ihc').hidden=!g;$('nf').hidden=!!g;if(g){$('ihr').textContent=g.roomName+' (staying now)';$('ihn').textContent=g.guest;const ex=TABS.find(t=>t.label===g.guest&&t.table_label===g.roomName);$('iho').textContent=ex?'Go to their tab':'Open tab for '+g.guest.split(' ')[0]}}
 $('wsel').onchange=wsel;
@@ -181,15 +182,15 @@ $('nf').onsubmit=async e=>{e.preventDefault();const label=$('nl').value.trim();i
 /* ================= a tab ================= */
 function cats(){const l=[];ITEMS.filter(i=>i.active&&i.section===sec).forEach(i=>{if(!l.includes(i.category))l.push(i.category)});CATS.filter(c=>c.section===sec&&!l.includes(c.name)&&ME.manage).forEach(c=>l.push(c.name));return l}
 const allCats=()=>{const l=[];ITEMS.forEach(i=>{const k=i.section+'|'+i.category;if(!l.includes(k))l.push(k)});CATS.forEach(c=>{const k=c.section+'|'+c.name;if(!l.includes(k))l.push(k)});return l.map(k=>{const[a,...b]=k.split('|');return{section:a,name:b.join('|')}})}
-function drawTab(){const secs=['Bar','Food'];$('sg').innerHTML=secs.map(s=>`<button data-s='${s}' class='${s===sec?'on':''}'>${s==='Bar'?'Drinks':'Food'}</button>`).join('');
+function drawTab(){const secs=['Bar','Food','Services'];$('sg').innerHTML=secs.map(s=>`<button data-s='${s}' class='${s===sec?'on':''}'>${s==='Bar'?'Drinks':s==='Food'?'Food':'Services'}</button>`).join('');
  const cl=cats();if(!cl.includes(cat))cat=cl[0]||'';$('cg').innerHTML=cl.map(c=>`<button data-c="${esc(c)}" class='${c===cat?'on':''}'>${esc(c)}</button>`).join('');
  const qq=$('q').value.trim().toLowerCase(),fin=$('fin').checked;
  const list=qq?ITEMS.filter(i=>i.active&&i.name.toLowerCase().includes(qq)):ITEMS.filter(i=>i.active&&i.section===sec&&i.category===cat);
- $('its').innerHTML=list.length?list.map(i=>{const nf=i.section==='Food'&&!i.avail,fn=i.sold_out||nf||(i.track&&i.bar_qty<=0);return `<button class='it${fn?' so':''}${fin?' fin':''}' data-i='${i.id}'><b>${esc(i.name)}</b><small>${fn?(nf?'Not available':'Finished'):naira(i.price)}${i.track&&!fn?`<span class='lf${i.bar_qty<=i.low_at?' lw':''}'>${i.bar_qty} left</span>`:''}</small></button>`}).join(''):`<div class='em' style='grid-column:1/-1'>${cats().includes(cat)&&!qq?'No items in this category yet.':'No items found.'}</div>`;
+ $('its').innerHTML=list.length?list.map(i=>{const nf=i.section==='Food'&&!i.avail,fn=i.sold_out||nf||(i.track&&i.bar_qty<=0);return `<button class='it${fn?' so':''}${fin?' fin':''}' data-i='${i.id}'><b>${esc(i.name)}</b><small>${fn?(nf?'Not available':'Finished'):i.section==='Services'&&!(i.price>0)?'Price not set':naira(i.price)}${i.track&&!fn?`<span class='lf${i.bar_qty<=i.low_at?' lw':''}'>${i.bar_qty} left</span>`:''}</small></button>`}).join(''):`<div class='em' style='grid-column:1/-1'>${cats().includes(cat)&&!qq?'No items in this category yet.':'No items found.'}</div>`;
  drawOrder()}
 function drawOrder(){const t=CUR;if(!t)return;$('ot').textContent=t.label;$('os').textContent=(t.table_label?'Table '+t.table_label+' - ':'')+'opened '+tm(t.opened_at)+' by '+(t.opened_by||'');
  const L=t.lines||[];$('ol').innerHTML=L.length?L.map(l=>`<div class='ln'><b>${esc(l.name)}${l.printed?"<span class='pr'>SENT</span>":''}</b><span class='a'>${naira(l.price*l.qty)}</span><div class='c'><button data-m='${l.id}' data-i='${l.item}'>&minus;</button><span>${l.qty}</span><button data-p='${l.id}' data-i='${l.item}'>+</button><small style='color:var(--mu)'>${naira(l.price)} each</small></div></div>`).join(''):`<div class='em' style='margin:6px 0'>Tap items on the menu to add them.</div>`;
- const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed);$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').hidden=!ME.pay;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor||!L.length;$('dc').hidden=!!L.length}
+ const tot=L.reduce((n,l)=>n+l.price*l.qty,0);$('otot').textContent=naira(tot);const un=L.filter(l=>!l.printed&&l.sec!=='Services');$('snd').textContent=un.length?'Send to bar ('+un.reduce((n,l)=>n+l.qty,0)+' new)':'Nothing new to send';$('snd').disabled=!un.length;$('pay').disabled=!L.length;$('pay').hidden=!ME.pay;$('pay').textContent='Take payment '+(L.length?naira(tot):'');$('vd').hidden=!ME.supervisor||!L.length;$('dc').hidden=!!L.length}
 $('sg').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sec=b.dataset.s;cat='';$('q').value='';drawTab()}};
 $('cg').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;$('q').value='';drawTab()}};
 $('q').oninput=drawTab;$('fin').onchange=drawTab;
@@ -208,7 +209,7 @@ $('ol').onclick=e=>{const m=e.target.closest('[data-m]'),p=e.target.closest('[da
  const sit=ITEMS.find(x=>x.id===item);if(sit&&sit.track){if(p&&sit.bar_qty<1){toast(sit.name+' is finished at the bar.');return}sit.bar_qty+=p?-1:1}
  if(nq<=0){if(l.printed&&!confirm('Remove '+l.name+' from the tab? It was already sent.'))return;L.splice(L.indexOf(l),1)}else l.qty=nq;CUR.total=L.reduce((s,x)=>s+x.price*x.qty,0);drawTab();
  const id=CUR.id,lid=l.id,q=Math.max(0,nq);enqueue(async()=>apply(await call({action:'bar_qty',tab:id,line:lid,item,qty:q})))};
-$('snd').onclick=async()=>{const t=CUR,un=(t.lines||[]).filter(l=>!l.printed);if(!un.length)return;$('snd').disabled=true;
+$('snd').onclick=async()=>{const t=CUR,un=(t.lines||[]).filter(l=>!l.printed&&l.sec!=='Services');if(!un.length)return;$('snd').disabled=true;
  await chain;try{
   for(const [title,s] of [['BAR ORDER','Bar'],['KITCHEN ORDER','Food']]){const part=un.filter(l=>(l.sec||'Bar')===s);if(part.length)await printOps(slipOps(t,part,title),false)}
   const j=await call({action:'bar_sent',tab:t.id,items:un.map(l=>l.item),lines:un.map(l=>l.id)});apply(j);CUR=j.tab;toast('Sent to the bar');drawOrder()}catch(e){toast(e.message);drawOrder()}};
@@ -258,7 +259,7 @@ function drawRep(){if($('rpd'))return;const d=REPDAY||todayStr();
 const SHN={day:'Whole day',morning:'Morning shift',evening:'Evening shift',other:'Shift not recorded'};
 function repBody(){const r=REP,blocks=[['day',r.all]].concat(Object.keys(r.shifts).map(k=>[k,r.shifts[k]]));
  $('rpb').innerHTML=blocks.map(([k,o])=>`<div class='cat'><h4>${SHN[k]}<small>${r.day}</small></h4><div class='sum'><div><small>Total sales (${o.tabs} tabs)</small><b>${naira(o.sales)}</b></div><div><small>Cash</small><b>${naira(o.cash)}</b></div><div><small>Transfer</small><b>${naira(o.transfer)}</b></div><div><small>POS</small><b>${naira(o.pos)}</b></div><div><small>On credit</small><b>${naira(o.credit)}</b></div><div><small>Old debts paid</small><b>${naira(o.coll.total)}</b></div><div><small>Cash to hand over</small><b>${naira(o.cash+o.coll.cash)}</b></div></div>
-  <details style='margin-bottom:8px'><summary style='cursor:pointer;font-weight:600'>Items sold (${o.items.length})</summary>${o.items.map(i=>`<div class='rc'><span>${i.qty} x ${esc(i.name)}${i.sec==='Food'?' <small>food</small>':''}</span><b>${naira(i.amt)}</b></div>`).join('')||'<div class="em">Nothing sold.</div>'}${o.staff.length?`<p style='color:var(--mu);margin:8px 0 0'>By person: ${o.staff.map(x=>esc(x.name)+' '+naira(x.total)).join(', ')}</p>`:''}</details>
+  <details style='margin-bottom:8px'><summary style='cursor:pointer;font-weight:600'>Items sold (${o.items.length})</summary>${o.items.map(i=>`<div class='rc'><span>${i.qty} x ${esc(i.name)}${i.sec==='Food'?' <small>food</small>':i.sec==='Services'?' <small>service</small>':''}</span><b>${naira(i.amt)}</b></div>`).join('')||'<div class="em">Nothing sold.</div>'}${o.staff.length?`<p style='color:var(--mu);margin:8px 0 0'>By person: ${o.staff.map(x=>esc(x.name)+' '+naira(x.total)).join(', ')}</p>`:''}</details>
   <div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn p' data-rpp='${k}'>Print ${k==='day'?'whole-day report':'this shift'}</button></div></div>`).join('')+`<p style='color:var(--mu)'>Debts not yet paid: <b>${r.outstanding.count}</b> tab(s), <b>${naira(r.outstanding.total)}</b></p>`}
 $('vrp').onclick=async e=>{const p=e.target.closest('[data-rpp]');
  if(p){try{const how=await printOps(reportOps(REP,p.dataset.rpp),false);toast(how==='usb'?'Report sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}return}};
@@ -266,10 +267,51 @@ function reportOps(r,scope){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t
  T('PRIESTLY APARTMENTS',{a:1,b:1,z:2});T('Bar sales report',{a:1,b:1});T(r.day+' - '+SHN[scope],{a:1});T('Printed '+dt(Date.now())+' by '+(ME.name||''));S();
  const block=(title,s)=>{T(title,{b:1});L('Total sales ('+s.tabs+' tabs)',money(s.sales),{b:1});L('Cash',money(s.cash));L('Transfer',money(s.transfer));L('POS',money(s.pos));L('On credit',money(s.credit));
   if(s.coll.count){L('Old debts paid ('+s.coll.count+')',money(s.coll.total));L('  of it cash',money(s.coll.cash));L('  of it transfer',money(s.coll.transfer));L('  of it POS',money(s.coll.pos))}
-  L('CASH TO HAND OVER',money(s.cash+s.coll.cash),{b:1});S();s.items.forEach(i=>L(i.qty+' x '+i.name+(i.sec==='Food'?' (food)':''),money(i.amt)));if(s.items.length)S();s.staff.forEach(x=>L(x.name,money(x.total)));if(s.staff.length)S()};
+  L('CASH TO HAND OVER',money(s.cash+s.coll.cash),{b:1});S();s.items.forEach(i=>L(i.qty+' x '+i.name+(i.sec==='Food'?' (food)':i.sec==='Services'?' (service)':''),money(i.amt)));if(s.items.length)S();s.staff.forEach(x=>L(x.name,money(x.total)));if(s.staff.length)S()};
  if(scope==='day'){block('WHOLE DAY',r.all);Object.keys(r.shifts).forEach(k=>block(SHN[k].toUpperCase(),r.shifts[k]))}else block(SHN[scope].toUpperCase(),r.shifts[scope]||{tabs:0,sales:0,cash:0,transfer:0,pos:0,credit:0,coll:{count:0,total:0,cash:0,transfer:0,pos:0},items:[],staff:[]});
  L('Debts not yet paid ('+r.outstanding.count+')',money(r.outstanding.total),{b:1});S();T('Prepared by: '+(ME.name||''));T('');T('Signed: ____________________');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
 
+
+
+/* ================= Gym: day, weekly and monthly members ================= */
+const ddiff=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
+const dshort=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+function gymState(m,td){if(m.pay==='open')return{k:'pay',t:'Awaiting payment'};if(m.end_on<td)return{k:'exp',t:'Expired '+dshort(m.end_on)};if(m.start_on>td)return{k:'soon',t:'Starts '+dshort(m.start_on)};const left=ddiff(td,m.end_on)+1;return{k:left<=3?'end':'act',t:left===1?'Last day':left+' days left'}}
+function drawGym(){
+ if(!GYM||GYM.loading!==false){if(GYM&&GYM.loading)return;GYM={loading:true};$('vgy').innerHTML=`<div class='em'>Loading...</div>`;
+  call({action:'bar_gym_list'}).then(j=>{GYM=Object.assign({loading:false},j);drawGym()}).catch(e=>{GYM=null;$('vgy').innerHTML=`<div class='em'>${esc(e.message)}</div>`});return}
+ const td=GYM.today,all=GYM.members.map(m=>Object.assign({st:gymState(m,td)},m));
+ const cnt={active:all.filter(m=>['act','end'].includes(m.st.k)).length,end:all.filter(m=>m.st.k==='end').length,pay:all.filter(m=>m.st.k==='pay').length};
+ const keep={n:($('gn')||{}).value||'',p:($('gp')||{}).value||'',pl:($('gpl')||{}).value||'',s:($('gs')||{}).value||td};
+ const q=GYQ.trim().toLowerCase();
+ let L=all.filter(m=>GYF==='all'||(GYF==='active'&&['act','end','soon'].includes(m.st.k))||(GYF==='end'&&m.st.k==='end')||(GYF==='exp'&&m.st.k==='exp')||(GYF==='pay'&&m.st.k==='pay'));
+ if(q)L=all.filter(m=>m.name.toLowerCase().includes(q)||(m.phone||'').includes(q));
+ const opts=GYM.plans.map(p=>`<option value='${p.key}' ${keep.pl===p.key?'selected':''} ${p.price>0?'':'disabled'}>${esc(p.label)} - ${p.price>0?naira(p.price):'price not set'}</option>`).join('');
+ $('vgy').innerHTML=`<div class='sum'><div><small>Members now</small><b>${cnt.active}</b></div><div><small>Ending in 3 days</small><b>${cnt.end}</b></div><div><small>Awaiting payment</small><b>${cnt.pay}</b></div></div>
+ <div class='cat'><h4>Sell a gym pass</h4>
+ <label>Member name<input id='gn' maxlength='60' value="${esc(keep.n)}" placeholder='Full name'></label>
+ <label>Phone (optional)<input id='gp' maxlength='20' inputmode='tel' value="${esc(keep.p)}" placeholder='08012345678'></label>
+ <label>Plan<select id='gpl'>${opts}</select></label>
+ <label>Starts on<input id='gs' type='date' min='${td}' value='${esc(keep.s)}'></label>
+ <p id='gend' style='color:var(--mu);margin:4px 0 8px'></p>
+ <button class='btn p' id='ggo'>Continue to payment</button>
+ ${GYM.plans.every(p=>!(p.price>0))?`<p style='color:var(--mu);margin:8px 0 0'>The gym prices are not set yet. A manager sets <b>Gym - day pass</b>, <b>Gym - weekly</b> and <b>Gym - monthly</b> under Edit menu.</p>`:''}</div>
+ <div class='nt'><input id='gq' placeholder='Search a member by name or phone' value="${esc(GYQ)}"></div>
+ <div class='seg' id='gf' style='margin:6px 0'>${[['active','Members now'],['end','Ending soon'],['pay','Awaiting payment'],['exp','Expired'],['all','All']].map(([k,n])=>`<button data-gf='${k}' class='${k===GYF?'on':''}'>${n}</button>`).join('')}</div>
+ ${L.length?L.map(m=>`<div class='cat'><div class='rc'><span><b>${esc(m.name)}</b>${m.phone?' - '+esc(m.phone):''}<br><small>${esc(({day:'Day pass',week:'Weekly',month:'Monthly'})[m.plan]||m.plan)} - ${dshort(m.start_on)}${m.end_on!==m.start_on?' to '+dshort(m.end_on):''} - ${naira(m.amount)}</small></span><b style='color:${m.st.k==='exp'?'var(--mu)':m.st.k==='pay'?'#b45309':m.st.k==='end'?'#b45309':'#15803d'}'>${esc(m.st.t)}</b></div>
+ <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px'>${m.st.k==='pay'?`<button class='btn sm p' data-gpay='${m.id}'>Take payment</button><button class='btn sm' data-gcx='${m.id}'>Cancel</button>`:`<button class='btn sm' data-grn='${m.id}'>Renew</button>`}</div></div>`).join(''):`<div class='em'>${q?'No member found.':'Nobody in this list.'}</div>`}`;
+ gymEnd()}
+function gymEnd(){const e=$('gend');if(!e)return;const p=$('gpl').value,st=$('gs').value;if(!st||!p){e.textContent='';return}const end=p==='day'?st:p==='week'?new Date(Date.parse(st+'T00:00:00Z')+6*864e5).toISOString().slice(0,10):(()=>{const[y,m,d]=st.split('-').map(Number);const t=new Date(Date.UTC(y,m,d));if(t.getUTCMonth()!==m%12)t.setUTCDate(0);return new Date(t.getTime()-864e5).toISOString().slice(0,10)})();e.textContent=p==='day'?'Valid on '+dshort(st):'Valid from '+dshort(st)+' to '+dshort(end)}
+$('vgy').oninput=e=>{if(e.target.id==='gq'){GYQ=e.target.value;const pos=e.target.selectionStart;drawGym();const q=$('gq');q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}if(e.target.id==='gs')gymEnd()};
+$('vgy').onchange=e=>{if(e.target.id==='gpl')gymEnd()};
+$('vgy').onclick=async e=>{const f=e.target.closest('[data-gf]'),go=e.target.closest('#ggo'),pay=e.target.closest('[data-gpay]'),cx=e.target.closest('[data-gcx]'),rn=e.target.closest('[data-grn]');
+ if(f){GYF=f.dataset.gf;GYQ='';drawGym();return}
+ const openPay=async tabId=>{await load();const t=TABS.find(x=>x.id===tabId);if(!t){toast('That tab is not open any more. Refresh the page.');return}CUR=t;sec='Services';VIEW='home';draw();if(ME.pay)$('pay').click()};
+ if(go){const name=$('gn').value.trim();if(name.length<2){toast('Please enter the member name');return}go.disabled=true;
+  try{const j=await call({action:'bar_gym_sell',name,phone:$('gp').value.trim(),plan:$('gpl').value,start:$('gs').value});GYM=null;await load();CUR=TABS.find(x=>x.id===j.tab.id)||j.tab;if(!TABS.some(x=>x.id===CUR.id))TABS.push(CUR);sec='Services';VIEW='home';draw();if(ME.pay)$('pay').click()}catch(x){toast(x.message);go.disabled=false}return}
+ if(pay){openPay((GYM.members.find(m=>m.id===pay.dataset.gpay)||{}).tab_id);return}
+ if(cx){if(!confirm('Cancel this gym pass? It has not been paid.'))return;cx.disabled=true;try{await call({action:'bar_gym_cancel',id:cx.dataset.gcx});toast('Cancelled');GYM=null;await load()}catch(x){toast(x.message);cx.disabled=false}return}
+ if(rn){const m=GYM.members.find(x=>x.id===rn.dataset.grn);if(!m)return;const td=GYM.today;$('gn').value=m.name;$('gp').value=m.phone||'';$('gpl').value=m.plan;$('gs').value=m.end_on<td?td:new Date(Date.parse(m.end_on+'T00:00:00Z')+864e5).toISOString().slice(0,10);gymEnd();$('gn').scrollIntoView({behavior:'smooth',block:'center'});toast('Check the plan and start date, then tap Continue to payment.')}};
 
 /* ================= close the day: evening shift closes, supervisor approves ================= */
 function closeDefaultDay(){const h=+new Date().toLocaleString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Africa/Lagos'});const t=todayStr();return h<5?new Date(Date.parse(t+'T00:00:00Z')-864e5).toISOString().slice(0,10):t}
@@ -298,14 +340,16 @@ function closeOps(c){const snap=c.report,r=snap.sales,a=r.all,w=COLS(),o=[],T=(s
  if(a.coll.count){L('Old debts paid ('+a.coll.count+')',money(a.coll.total))}
  L('CASH TO HAND OVER',money(a.cash+a.coll.cash),{b:1});
  ['morning','evening','other'].forEach(k=>{const x=r.shifts[k];if(x)L('  '+SHN[k],money(x.sales))});S();
- const dr=a.items.filter(i=>i.sec!=='Food'),fd=a.items.filter(i=>i.sec==='Food');let n=0;
+ const dr=a.items.filter(i=>(i.sec||'Bar')==='Bar'),fd=a.items.filter(i=>i.sec==='Food'),sv=a.items.filter(i=>i.sec==='Services');let n=0;
  T('2. ITEMS SOLD - DRINKS',{b:1});if(!dr.length)T('Nothing sold');dr.forEach(i=>L((++n)+'. '+i.qty+' x '+i.name,money(i.amt)));
  if(dr.length)L('Drinks total',money(dr.reduce((t,i)=>t+i.amt,0)),{b:1});S();
  T('3. ITEMS SOLD - FOOD',{b:1});n=0;if(!fd.length)T('Nothing sold');fd.forEach(i=>L((++n)+'. '+i.qty+' x '+i.name,money(i.amt)));
  if(fd.length)L('Food total',money(fd.reduce((t,i)=>t+i.amt,0)),{b:1});S();
- T('4. REMAINING AT THE BAR',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.bar)));if(!snap.stock.length)T('No stock counts');S();
- T('5. REMAINING IN THE STORE',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.store)));S();
- T('6. SALES BY PERSON',{b:1});a.staff.forEach((x,k)=>L((k+1)+'. '+x.name,money(x.total)));if(!a.staff.length)T('None');S();
+ T('4. SERVICES (SWIMMING, SNOOKER, GYM)',{b:1});n=0;if(!sv.length)T('Nothing sold');sv.forEach(i=>L((++n)+'. '+i.qty+' x '+i.name,money(i.amt)));
+ if(sv.length)L('Services total',money(sv.reduce((t,i)=>t+i.amt,0)),{b:1});S();
+ T('5. REMAINING AT THE BAR',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.bar)));if(!snap.stock.length)T('No stock counts');S();
+ T('6. REMAINING IN THE STORE',{b:1});snap.stock.forEach((i,k)=>L((k+1)+'. '+i.n,String(i.store)));S();
+ T('7. SALES BY PERSON',{b:1});a.staff.forEach((x,k)=>L((k+1)+'. '+x.name,money(x.total)));if(!a.staff.length)T('None');S();
  L('Debts not yet paid ('+r.outstanding.count+')',money(r.outstanding.total),{b:1});S();
  T('Closed by: '+c.closed_by);T('');T('Sign: ____________________');T('');T('Supervisor approved: ______________');T(c.status==='approved'?'Approved by '+c.approved_by+' '+dt(c.approved_at):'WAITING FOR APPROVAL');o.push({t:'feed',n:3});o.push({t:'cut'});return o}
 async function printClose(c){try{const how=await printOps(closeOps(c),false);toast(how==='usb'?'Closing receipt sent to the printer':'Print dialog opened')}catch(x){toast(x.message)}}
@@ -327,10 +371,10 @@ const byCat=items=>{const m=[];items.forEach(i=>{let g=m.find(x=>x.k===i.section
 const stBadge=i=>!i.track?`<span class='bd2 no'>Not counted</span>`:i.bar_qty<=0?`<span class='bd2 out'>Finished</span>`:i.bar_qty<=i.low_at?`<span class='bd2 low'>Low</span>`:`<span class='bd2 ok'>OK</span>`;
 const pendFor=id=>REQS.find(r=>r.item_id===id&&r.status==='pending');
 
-function drawStock(){const q=($('sq').value||'').trim().toLowerCase();let L=ITEMS.filter(i=>i.active&&i.section!=='Food'&&(!q||i.name.toLowerCase().includes(q)));
+function drawStock(){const q=($('sq').value||'').trim().toLowerCase();let L=ITEMS.filter(i=>i.active&&i.section==='Bar'&&(!q||i.name.toLowerCase().includes(q)));
  const mine=REQS.filter(r=>r.status!=='pending').slice(0,3);
  let h='';if(!STOCKON)h+=`<div class='em' style='margin-bottom:10px'>Stock counting is not switched on yet. Ask the developer to run supabase/migration-bar-stock.sql.</div>`;
- byCat(L).forEach(g=>{h+=`<div class='cat'><h4>${esc(g.name)}<small>${g.section==='Bar'?'Drinks':'Food'}</small></h4>`+g.items.map(i=>{const pr=pendFor(i.id);
+ byCat(L).forEach(g=>{h+=`<div class='cat'><h4>${esc(g.name)}<small>${g.section==='Bar'?'Drinks':g.section==='Services'?'Services':'Food'}</small></h4>`+g.items.map(i=>{const pr=pendFor(i.id);
   return `<div class='sr2'><div class='n'><b>${esc(i.name)}</b><small>${stBadge(i)}${pr?` &nbsp;Refill of ${pr.qty} requested by ${esc(pr.requested_by)}`:''}</small></div><div class='nums'><span><b>${i.track?i.bar_qty:'-'}</b><small>at bar</small></span></div>
   <div class='ac'>${i.track&&!pr&&ME.pay?`<button class='btn sm p' data-rq='${i.id}'>Request refill</button>`:''}${ME.store?`<button class='btn sm' data-bc='${i.id}'>Count bar</button>`:''}</div></div>`}).join('')+`</div>`});
  if(mine.length)h+=`<h3>Recent answers</h3>`+mine.map(r=>`<div class='rc'><span><b>${esc(r.item_name)}</b> - ${r.status==='approved'?'approved '+r.qty_approved+' for the bar':'declined'}<small>${esc(r.resolved_by||'')}${r.response?': '+esc(r.response):''}</small></span></div>`).join('');
@@ -340,7 +384,7 @@ $('sl').onclick=e=>{const r=e.target.closest('[data-rq]'),c=e.target.closest('[d
  if(r){const it=ITEMS.find(x=>x.id===r.dataset.rq);form('Request refill',`${esc(it.name)}: the bar has ${it.bar_qty} now.`,[{id:'q',label:'How many do you need?',value:Math.max(6,it.low_at*2),num:1,max:6},{id:'n',label:'Note (optional)',ph:'For example: finished, big party tonight'}],'Send request to supervisor',async v=>{await call({action:'bar_req_create',item:it.id,qty:v.q,note:v.n});toast('Request sent to the supervisor');await load()})}
  if(c){const it=ITEMS.find(x=>x.id===c.dataset.bc);form('Count the bar',`${esc(it.name)}: the system says ${it.bar_qty}. Enter what you counted.`,[{id:'c',label:'Counted at the bar',value:it.bar_qty,num:1,max:7},{id:'n',label:'Reason',ph:'For example: daily count, 1 broken'}],'Save count',async v=>{await call({action:'bar_count',item:it.id,count:v.c,note:v.n});toast('Bar count saved');await load()})}};
 
-function drawStore(){const q=($('tq').value||'').trim().toLowerCase();const act=ITEMS.filter(i=>i.active&&i.section!=='Food');let L=act.filter(i=>!q||i.name.toLowerCase().includes(q)||i.category.toLowerCase().includes(q));
+function drawStore(){const q=($('tq').value||'').trim().toLowerCase();const act=ITEMS.filter(i=>i.active&&i.section==='Bar');let L=act.filter(i=>!q||i.name.toLowerCase().includes(q)||i.category.toLowerCase().includes(q));
  const tr=act.filter(i=>i.track),su=tr.reduce((n,i)=>n+i.store_qty,0),bu=tr.reduce((n,i)=>n+i.bar_qty,0),low=tr.filter(i=>i.bar_qty<=i.low_at).length;
  $('ssum').innerHTML=`<div><small>Units in store</small><b>${su.toLocaleString()}</b></div><div><small>Units at the bar</small><b>${bu.toLocaleString()}</b></div><div><small>All together</small><b>${(su+bu).toLocaleString()}</b></div><div><small>Items counted</small><b>${tr.length} of ${act.length}</b></div><div><small>Low or finished at bar</small><b>${low}</b></div>`;
  $('stl').innerHTML=byCat(L).map(g=>{const t=g.items.filter(i=>i.track),a=t.reduce((n,i)=>n+i.store_qty,0),b=t.reduce((n,i)=>n+i.bar_qty,0);
@@ -371,7 +415,7 @@ function menuModal(){const gs=byCat(ITEMS),seen=gs.map(g=>g.k);const empty=CATS.
  modal(`<h3>Edit menu</h3><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px'><button class='btn p' id='mad'>Add an item</button><button class='btn' id='mca'>Add a category</button><button class='btn' id='mcr'>Rename a category</button><button class='btn' id='mcl'>Close</button></div>
  <div style='max-height:50vh;overflow:auto'>${gs.map(g=>`<div style='font-weight:700;margin:8px 0 4px;color:var(--mu)'>${esc(g.name)} <small>(${g.section==='Bar'?'drinks':'food'})</small></div>`+g.items.map(i=>`<div class='rc' style='margin-bottom:4px'><span><b>${esc(i.name)}</b>${i.active?'':' (hidden)'}<small>${naira(i.price)}${i.track?' - counted':''}</small></span><button class='btn sm' data-e='${i.id}'>Edit</button></div>`).join('')).join('')}${empty.map(c=>`<div style='font-weight:700;margin:8px 0 4px;color:var(--mu)'>${esc(c.name)} <small>(${c.section==='Bar'?'drinks':'food'}, no items yet)</small></div>`).join('')}</div>`);
  $('mcl').onclick=closeM;$('mad').onclick=()=>itemForm(null);$('mca').onclick=catForm;$('mcr').onclick=catRename;$('md').onclick=e=>{const b=e.target.closest('[data-e]');if(b)itemForm(ITEMS.find(x=>x.id===b.dataset.e))}}
-function secSel(id,v){return `<label>Section<select id='${id}'><option value='Bar'${v==='Bar'?' selected':''}>Drinks (prints on the bar slip)</option><option value='Food'${v==='Food'?' selected':''}>Food (prints on the kitchen slip)</option></select></label>`}
+function secSel(id,v){return `<label>Section<select id='${id}'><option value='Bar'${v==='Bar'?' selected':''}>Drinks (prints on the bar slip)</option><option value='Food'${v==='Food'?' selected':''}>Food (prints on the kitchen slip)</option><option value='Services'${v==='Services'?' selected':''}>Services (swimming, snooker, gym: nothing to print)</option></select></label>`}
 function catForm(){modal(`<h3>Add a category</h3>${secSel('cs','Bar')}<label>Category name<input id='cn' maxlength='40' placeholder='For example: Cocktails, Snacks, Shisha'></label><div style='display:grid;gap:8px'><button class='btn p' id='cok'>Create category</button><button class='btn' id='cbk'>Back</button></div>`);$('cbk').onclick=menuModal;
  $('cok').onclick=async()=>{try{await call({action:'bar_cat_save',section:$('cs').value,name:$('cn').value});toast('Category created. Now add items to it.');await load();menuModal()}catch(e){toast(e.message)}}}
 function catRename(){const l=allCats();modal(`<h3>Rename a category</h3><label>Which category<select id='cf'>${l.map((c,k)=>`<option value='${k}'>${esc(c.name)} (${c.section==='Bar'?'drinks':'food'})</option>`).join('')}</select></label><label>New name<input id='ct' maxlength='40'></label><div style='display:grid;gap:8px'><button class='btn p' id='cok'>Rename</button><button class='btn' id='cbk'>Back</button></div>`);$('cbk').onclick=menuModal;
