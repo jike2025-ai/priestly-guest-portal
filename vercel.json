@@ -40,5 +40,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/walkin.js": {
+      "includeFiles": "fonts/**"
+    }
+  }
 }

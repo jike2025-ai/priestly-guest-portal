@@ -1,2 +1,3 @@
 # Local Claude Code session files (transcripts, settings) - not part of the site
 .claude/
+node_modules/

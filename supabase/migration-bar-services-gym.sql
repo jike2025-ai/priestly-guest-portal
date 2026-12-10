@@ -14,3 +14,9 @@ update public.bar_items set section='Services', category='Gym', name='Gym - day 
 insert into public.bar_items (section, category, name, price, active, sort, track)
 select 'Services','Gym', v.name, 0, false, 9500, false from (values ('Gym - weekly'),('Gym - monthly')) v(name)
 where not exists (select 1 from public.bar_items b where b.name=v.name);
+
+-- Membership cards (weekly and monthly members)
+alter table gym_members add column if not exists email text;
+alter table gym_members add column if not exists no bigint generated always as identity;
+alter table gym_members add column if not exists card_sent_at timestamptz;
+alter table gym_members add column if not exists notified_at timestamptz;
