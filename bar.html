@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='robots' content='noindex,nofollow'><title>Bar | Priestly Apartments</title><meta name='theme-color' content='#f97316'>
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='robots' content='noindex,nofollow'><title>Bar | Priestly Apartments</title><meta name='theme-color' content='#131a2c'><link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap'>
 <style>
 [hidden]{display:none!important}
 :root{--or:#f97316;--or2:#fb923c;--bg:#f4f6fb;--card:#fff;--ink:#1e2433;--mu:#6b7385;--ln:#e6e9f2;--gr:#16a34a;--rd:#dc2626;--sans:'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
@@ -49,9 +49,92 @@ h3{margin:18px 0 8px;font-size:15px;color:var(--mu);text-transform:uppercase;let
 .lf{display:block;font-size:11.5px;color:var(--mu);font-weight:600}.lf.lw{color:#b45309}
 .rq{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:8px}.rq .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rq input{border:1px solid var(--ln);border-radius:10px;padding:9px 10px;width:90px}
 @media(max-width:860px){#vt{grid-template-columns:1fr}.ord{position:static;order:-1}}
+/* ===== Priestly skin: one visual language for the whole bar page (layout and IDs unchanged) ===== */
+:root{--or:#f97316;--ord:#c2410c;--ink:#131a2c;--ink2:#1f2a44;--mu:#667089;--ln:#e3e8f2;--bg:#eef1f8;--gr:#13986f;--gold:#d9a441;--sh1:0 1px 2px rgba(19,26,44,.06),0 1px 1px rgba(19,26,44,.04);--sh2:0 10px 28px -12px rgba(19,26,44,.28),0 2px 6px rgba(19,26,44,.06);--r:14px;--sans:'Plus Jakarta Sans','Segoe UI',system-ui,-apple-system,Arial,sans-serif}
+body{background:radial-gradient(1100px 420px at 85% -120px,#ffe6d2 0,transparent 60%),linear-gradient(180deg,#e7ebf6 0,var(--bg) 260px);font-family:var(--sans);letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid rgba(249,115,22,.45);outline-offset:2px;border-radius:10px}
+input:not([type=checkbox]),select{transition:border-color .15s,box-shadow .15s,background .15s}
+input:not([type=checkbox]):focus,select:focus{outline:none;border-color:var(--or)!important;box-shadow:0 0 0 4px rgba(249,115,22,.16)}
+input::placeholder{color:#a3abbd}
+/* buttons */
+.btn{border-radius:12px;font-weight:700;letter-spacing:0;box-shadow:var(--sh1);transition:transform .12s,box-shadow .15s,background .15s,border-color .15s}
+.btn:hover:not(:disabled){border-color:#cfd6e6;box-shadow:var(--sh2);transform:translateY(-1px)}.btn:active:not(:disabled){transform:translateY(1px) scale(.98);box-shadow:none}
+.btn.p{background:linear-gradient(180deg,#fb8433,#f26a12);border-color:#e2600c;box-shadow:0 6px 16px -6px rgba(242,106,18,.7)}.btn.p:hover:not(:disabled){background:linear-gradient(180deg,#fc8c42,#f56f18);border-color:#e2600c}
+.btn.g{background:linear-gradient(180deg,#19b184,#0f946a);border-color:#0d8561;box-shadow:0 6px 16px -6px rgba(15,148,106,.7)}
+.btn.d{background:#fff7f7}
+/* header */
+header.top{background:linear-gradient(100deg,var(--ink) 0,var(--ink2) 100%);border:0;color:#fff;box-shadow:0 8px 24px -14px rgba(19,26,44,.9);padding-top:12px;padding-bottom:12px}
+header.top .crest{width:40px;height:40px;border-radius:12px;object-fit:cover;background:#fff;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+header.top b{font-size:18px;font-weight:800;letter-spacing:-.01em}header.top small{color:#aeb8d1}
+header.top .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#eef1fb;box-shadow:none}header.top .btn:hover:not(:disabled){background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);transform:none;box-shadow:none}
+main{padding-top:18px}
+/* navigation */
+.nv2{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:6px;gap:4px;box-shadow:var(--sh1);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.nv2::-webkit-scrollbar{display:none}
+.nv2 button{border:0;background:transparent;border-radius:13px;padding:10px 16px;color:var(--mu);white-space:nowrap;transition:background .15s,color .15s,transform .12s;flex:none}
+.nv2 button:hover{background:#f3f5fb;color:var(--ink)}.nv2 button:active{transform:scale(.96)}
+.nv2 button.on{background:linear-gradient(180deg,var(--ink2),var(--ink));color:#fff;box-shadow:0 6px 14px -6px rgba(19,26,44,.7)}
+.nv2 .bg{background:var(--or);box-shadow:0 0 0 2px #fff}.nv2 button.on .bg{box-shadow:0 0 0 2px var(--ink)}
+/* figures */
+.sum{gap:12px}.sum div{position:relative;overflow:hidden;border-radius:var(--r);padding:14px 16px 12px;box-shadow:var(--sh1);border:1px solid var(--ln)}
+.sum div::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--or)}.sum div:nth-child(2)::before{background:var(--gr)}.sum div:nth-child(3)::before{background:var(--gold)}.sum div:nth-child(4)::before{background:#4f7cff}.sum div:nth-child(5)::before{background:#8b5cf6}.sum div:nth-child(6)::before{background:#0ea5b7}
+.sum small{font-weight:600;letter-spacing:0}.sum b{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+h3{font-size:13px;font-weight:800;color:var(--mu);letter-spacing:.04em;margin:24px 0 10px}
+/* cards, forms */
+.nt,.cat,.menu,.ord,.rq,.em,.rc{border-radius:var(--r);box-shadow:var(--sh1)}
+.nt{padding:14px;border-color:var(--ln)}.nt input,.menu .q,.rq input{border-radius:12px;padding:12px 14px;background:#fbfcff}
+.nt select{border-radius:12px!important;background-color:#fbfcff!important}
+main label:not(:has(input[type=checkbox])),#md label:not(:has(input[type=checkbox])){display:grid;gap:6px;font-weight:700;font-size:13.5px;color:var(--ink2)}
+main label input:not([type=checkbox]),main label select,#md label input,#md label select{border:1px solid var(--ln);border-radius:12px;padding:12px 14px;font-weight:500;width:100%;background:#fbfcff;min-height:46px}
+.em{padding:26px 14px;border-style:dashed;background:rgba(255,255,255,.6)}
+.cat>h4{padding:13px 16px;background:linear-gradient(180deg,#fafbff,#f3f5fb);font-size:15.5px;font-weight:800}
+.rc{padding:11px 14px;transition:border-color .15s,box-shadow .15s}.rc:hover{border-color:#ccd4e6;box-shadow:var(--sh2)}
+/* tabs on the home screen */
+.tabs{gap:12px}.tb{position:relative;border-radius:var(--r);padding:14px 14px 12px 18px;box-shadow:var(--sh1);transition:transform .15s,box-shadow .15s,border-color .15s;overflow:hidden}
+.tb::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,#fdba74,var(--or))}
+.tb:hover{transform:translateY(-2px);box-shadow:var(--sh2);border-color:#f9c9a0}.tb:active{transform:scale(.98)}.tb .t{font-size:20px;font-weight:800;letter-spacing:-.02em}
+/* menu and order */
+.menu{padding:14px}.seg button{border-radius:99px;font-weight:700;transition:all .15s}.seg button:hover{border-color:#f9c9a0}.seg button.on{background:linear-gradient(180deg,#fb8433,#f26a12);box-shadow:0 6px 14px -6px rgba(242,106,18,.8)}
+.it{border-radius:13px;background:#fff;transition:transform .12s,border-color .15s,box-shadow .15s}.it:hover{border-color:#f9c9a0;box-shadow:var(--sh2);transform:translateY(-1px)}.it:active{transform:scale(.96);background:#fff1e4}.it small{color:var(--ord)}
+.ord{padding:16px;box-shadow:var(--sh2)}.ord h2{font-size:20px;font-weight:800}.tot{font-size:26px;letter-spacing:-.02em}
+.ln .c button{border-radius:10px;transition:transform .1s,background .15s}.ln .c button:active{transform:scale(.9);background:#fff1e4}
+/* dialogs and messages */
+#ov{background:rgba(14,20,36,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}#ov.on #md{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+#md{border-radius:22px;padding:24px;box-shadow:0 30px 80px -20px rgba(8,12,28,.7)}#md h3{font-weight:800;letter-spacing:-.02em}
+.pm button{border-radius:14px;transition:all .15s}.big{letter-spacing:-.02em}
+#ts{border-radius:14px;padding:13px 20px;background:linear-gradient(100deg,var(--ink),var(--ink2));box-shadow:var(--sh2);transform:translate(-50%,16px);transition:opacity .25s,transform .25s}#ts.on{transform:translate(-50%,0)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+/* sign in */
+#lg{background:radial-gradient(700px 400px at 20% 10%,rgba(249,115,22,.28),transparent 60%),radial-gradient(600px 400px at 90% 90%,rgba(79,124,255,.25),transparent 60%),linear-gradient(160deg,#0f1526,#1b2540)}
+.bx{border:0;border-radius:24px;padding:30px 26px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8);animation:pop .4s cubic-bezier(.2,.9,.3,1.1)}
+.bx .crest{width:68px;height:68px;border-radius:18px;margin:0 auto;object-fit:cover;box-shadow:0 8px 22px -8px rgba(19,26,44,.5)}.bx h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.bx input{border-radius:14px;background:#f6f8fd;letter-spacing:.3em}
+/* status chips */
+.bd2{padding:3px 10px}
+/* ===== Gym page ===== */
+.gf{padding:18px;display:block}
+.gf h4{margin:0 0 4px;font-size:18px;font-weight:800;letter-spacing:-.02em}.gf .sub{margin:0 0 16px;color:var(--mu);font-size:13.5px}
+.gf .gg{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.gf .gg .full{grid-column:1/-1}
+.gf .when{display:flex;align-items:center;gap:10px;margin:14px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(100deg,#fff4e8,#fffaf3);border:1px solid #fde0c4;color:var(--ord);font-weight:700;font-size:14px}
+.gf .when:empty{display:none}.gf .when::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--or);box-shadow:0 0 0 4px rgba(249,115,22,.2)}
+.gf .btn.p{width:100%;min-height:50px;font-size:16px}
+.gf .note{margin:10px 0 0;color:var(--mu);font-size:13px}
+.gm{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;padding:14px 16px;background:#fff;border:1px solid var(--ln);border-radius:var(--r);box-shadow:var(--sh1);margin-bottom:10px;transition:box-shadow .15s,border-color .15s}
+.gm:hover{box-shadow:var(--sh2);border-color:#d3dbeb}
+.gm .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;letter-spacing:.02em;grid-row:1/3}
+.gm .nm{font-weight:800;font-size:16px;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}.gm .mt{grid-column:2;color:var(--mu);font-size:13.5px}.gm .mt .no{color:var(--ink2);font-weight:700}
+.gm .pl{grid-column:3;grid-row:1/3;align-self:center;border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.pl.act{background:#dcf7ec;color:#0b6e4f}.pl.end{background:#fff0d6;color:#9a5a05}.pl.exp{background:#eceff6;color:#6b7589}.pl.pay{background:#ffe9d6;color:#b34a06}.pl.soon{background:#e4ecff;color:#2f4fb3}
+.gm .ac{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:12px;border-top:1px dashed var(--ln)}
+.gfil{margin:10px 0 14px}
+@media(max-width:600px){.gf .gg{grid-template-columns:1fr}.gm{grid-template-columns:auto 1fr}.gm .pl{grid-column:2;grid-row:auto;justify-self:start;margin-top:6px}.gm .av{grid-row:1/3}header.top .btn.sm{padding:6px 9px}}
+body{background-color:var(--bg);background-repeat:no-repeat}
+.cat.gf>h4{background:none;padding:0;display:block}
+.tb{height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-height:112px}
+@media(max-width:600px){header.top{flex-wrap:wrap;row-gap:10px}header.top .sp{margin-left:0;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header.top .sp .btn{flex:none}.sum{grid-template-columns:repeat(3,1fr);gap:8px}.sum div{padding:11px 10px 9px}.sum b{font-size:17px}.sum small{font-size:11.5px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<div id='lg'><div class='bx'><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp'><div style='font-weight:700;margin:6px 0 2px'>Your shift</div><div style='font-size:12.5px;color:var(--mu);margin-bottom:8px'>Receptionist, bartender and waiter: choose before you sign in.</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn' data-sh='morning' style='padding:14px 8px'>Morning shift</button><button class='btn' data-sh='evening' style='padding:14px 8px'>Evening shift</button></div></div><div class='mg' id='lge'></div></div></div>
-<header class='top'><div><b>Bar</b><small id='who'></small></div><div class='sp'><button class='btn sm' id='bk' hidden>&lsaquo; All tabs</button><button class='btn sm' id='mnb' hidden>Edit menu</button><button class='btn sm' id='prb'>Printer</button><a class='btn sm' id='stl' href='staff.html' style='text-decoration:none;color:inherit;display:inline-flex;align-items:center'>Staff page</a><button class='btn sm' id='lo'>Sign out</button></div></header>
+<div id='lg'><div class='bx'><img class='crest' src='images/img-01.png' alt=''><h2 style='margin:0'>Bar</h2><p style='margin:0;color:var(--mu)'>Priestly Apartments. Staff only.</p><input id='pin' type='password' inputmode='numeric' autocomplete='off' placeholder='Staff PIN'><button class='btn p' id='lgo'>Sign in</button><div id='shp'><div style='font-weight:700;margin:6px 0 2px'>Your shift</div><div style='font-size:12.5px;color:var(--mu);margin-bottom:8px'>Receptionist, bartender and waiter: choose before you sign in.</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'><button class='btn' data-sh='morning' style='padding:14px 8px'>Morning shift</button><button class='btn' data-sh='evening' style='padding:14px 8px'>Evening shift</button></div></div><div class='mg' id='lge'></div></div></div>
+<header class='top'><img class='crest' src='images/img-01.png' alt=''><div><b>Bar</b><small id='who'></small></div><div class='sp'><button class='btn sm' id='bk' hidden>&lsaquo; All tabs</button><button class='btn sm' id='mnb' hidden>Edit menu</button><button class='btn sm' id='prb'>Printer</button><a class='btn sm' id='stl' href='staff.html' style='text-decoration:none;color:inherit;display:inline-flex;align-items:center'>Staff page</a><button class='btn sm' id='lo'>Sign out</button></div></header>
 <main>
 <div class='nv2' id='nv'></div>
 <section id='va'>
@@ -276,6 +359,7 @@ function reportOps(r,scope){const w=COLS(),o=[],T=(s,x)=>o.push(Object.assign({t
 /* ================= Gym: day, weekly and monthly members ================= */
 const ddiff=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
 const dshort=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+const gymIn=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?',gymAv=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 62% 52%),hsl(${(h+40)%360} 62% 40%))`};
 function gymState(m,td){if(m.pay==='open')return{k:'pay',t:'Awaiting payment'};if(m.end_on<td)return{k:'exp',t:'Expired '+dshort(m.end_on)};if(m.start_on>td)return{k:'soon',t:'Starts '+dshort(m.start_on)};const left=ddiff(td,m.end_on)+1;return{k:left<=3?'end':'act',t:left===1?'Last day':left+' days left'}}
 function drawGym(){
  if(!GYM||GYM.loading!==false){if(GYM&&GYM.loading)return;GYM={loading:true};$('vgy').innerHTML=`<div class='em'>Loading...</div>`;
@@ -288,19 +372,20 @@ function drawGym(){
  if(q)L=all.filter(m=>m.name.toLowerCase().includes(q)||(m.phone||'').includes(q)||(m.cardNo||'').toLowerCase().includes(q));
  const opts=GYM.plans.map(p=>`<option value='${p.key}' ${keep.pl===p.key?'selected':''} ${p.price>0?'':'disabled'}>${esc(p.label)} - ${p.price>0?naira(p.price):'price not set'}</option>`).join('');
  $('vgy').innerHTML=`<div class='sum'><div><small>Members now</small><b>${cnt.active}</b></div><div><small>Ending in 3 days</small><b>${cnt.end}</b></div><div><small>Awaiting payment</small><b>${cnt.pay}</b></div></div>
- <div class='cat'><h4>Sell a gym pass</h4>
- <label>Member name<input id='gn' maxlength='60' value="${esc(keep.n)}" placeholder='Full name'></label>
+ <div class='cat gf'><h4>Sell a gym pass</h4><p class='sub'>Register the member, then take payment. Weekly and monthly members get their card by email.</p>
+ <div class='gg'>
+ <label class='full'>Member name<input id='gn' maxlength='60' value="${esc(keep.n)}" placeholder='Full name' autocomplete='off'></label>
  <label>Phone (optional)<input id='gp' maxlength='20' inputmode='tel' value="${esc(keep.p)}" placeholder='08012345678'></label>
- <label>Plan<select id='gpl'>${opts}</select></label>
  <label id='gelb'>Email<input id='ge' type='email' maxlength='120' autocapitalize='off' value="${esc(keep.em)}" placeholder='name@example.com'></label>
- <label>Starts on<input id='gs' type='date' min='${td}' value='${esc(keep.s)}'></label>
- <p id='gend' style='color:var(--mu);margin:4px 0 8px'></p>
+ <label>Plan<select id='gpl'>${opts}</select></label>
+ <label>Starts on<input id='gs' type='date' min='${td}' value='${esc(keep.s)}'></label></div>
+ <p id='gend' class='when'></p>
  <button class='btn p' id='ggo'>Continue to payment</button>
- ${GYM.plans.every(p=>!(p.price>0))?`<p style='color:var(--mu);margin:8px 0 0'>The gym prices are not set yet. A manager sets <b>Gym - day pass</b>, <b>Gym - weekly</b> and <b>Gym - monthly</b> under Edit menu.</p>`:''}</div>
+ ${GYM.plans.every(p=>!(p.price>0))?`<p class='note'>The gym prices are not set yet. A manager sets <b>Gym - day pass</b>, <b>Gym - weekly</b> and <b>Gym - monthly</b> under Edit menu.</p>`:''}</div>
  <div class='nt'><input id='gq' placeholder='Search a member by name or phone' value="${esc(GYQ)}"></div>
- <div class='seg' id='gf' style='margin:6px 0'>${[['active','Members now'],['end','Ending soon'],['pay','Awaiting payment'],['exp','Expired'],['all','All']].map(([k,n])=>`<button data-gf='${k}' class='${k===GYF?'on':''}'>${n}</button>`).join('')}</div>
- ${L.length?L.map(m=>`<div class='cat'><div class='rc'><span><b>${esc(m.name)}</b>${m.phone?' - '+esc(m.phone):''}<br><small>${m.plan!=='day'&&m.cardNo?esc(m.cardNo)+' - ':''}${esc(({day:'Day pass',week:'Weekly',month:'Monthly'})[m.plan]||m.plan)} - ${dshort(m.start_on)}${m.end_on!==m.start_on?' to '+dshort(m.end_on):''} - ${naira(m.amount)}</small></span><b style='color:${m.st.k==='exp'?'var(--mu)':m.st.k==='pay'?'#b45309':m.st.k==='end'?'#b45309':'#15803d'}'>${esc(m.st.t)}</b></div>
- <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px'>${m.st.k==='pay'?`<button class='btn sm p' data-gpay='${m.id}'>Take payment</button><button class='btn sm' data-gcx='${m.id}'>Cancel</button>`:`${m.plan!=='day'?`<button class='btn sm' data-gcd='${m.id}'>Card</button><button class='btn sm' data-gsend='${m.id}'>${m.card_sent_at?'Send card again':'Email card'}</button>`:''}<button class='btn sm' data-grn='${m.id}'>Renew</button>`}</div></div>`).join(''):`<div class='em'>${q?'No member found.':'Nobody in this list.'}</div>`}`;
+ <div class='seg gfil' id='gf'>${[['active','Members now'],['end','Ending soon'],['pay','Awaiting payment'],['exp','Expired'],['all','All']].map(([k,n])=>`<button data-gf='${k}' class='${k===GYF?'on':''}'>${n}</button>`).join('')}</div>
+ ${L.length?L.map(m=>`<div class='gm'><span class='av' style='background:${gymAv(m.name)}'>${esc(gymIn(m.name))}</span><div class='nm'>${esc(m.name)}</div><div class='mt'>${m.plan!=='day'&&m.cardNo?`<span class='no'>${esc(m.cardNo)}</span> &middot; `:''}${esc(({day:'Day pass',week:'Weekly',month:'Monthly'})[m.plan]||m.plan)} &middot; ${dshort(m.start_on)}${m.end_on!==m.start_on?' to '+dshort(m.end_on):''} &middot; ${naira(m.amount)}${m.phone?' &middot; '+esc(m.phone):''}</div><span class='pl ${m.st.k}'>${esc(m.st.t)}</span>
+ <div class='ac'>${m.st.k==='pay'?`<button class='btn sm p' data-gpay='${m.id}'>Take payment</button><button class='btn sm' data-gcx='${m.id}'>Cancel</button>`:`${m.plan!=='day'?`<button class='btn sm' data-gcd='${m.id}'>View card</button><button class='btn sm' data-gsend='${m.id}'>${m.card_sent_at?'Send card again':'Email card'}</button>`:''}<button class='btn sm' data-grn='${m.id}'>Renew</button>`}</div></div>`).join(''):`<div class='em'>${q?'No member found.':'Nobody in this list.'}</div>`}`;
  gymEnd()}
 function gymEnd(){const e=$('gend');if(!e)return;const gl=$('gelb');if(gl){const d=$('gpl').value==='day';gl.firstChild.nodeValue=d?'Email (optional)':'Email (the membership card is sent here)'}const p=$('gpl').value,st=$('gs').value;if(!st||!p){e.textContent='';return}const end=p==='day'?st:p==='week'?new Date(Date.parse(st+'T00:00:00Z')+6*864e5).toISOString().slice(0,10):(()=>{const[y,m,d]=st.split('-').map(Number);const t=new Date(Date.UTC(y,m,d));if(t.getUTCMonth()!==m%12)t.setUTCDate(0);return new Date(t.getTime()-864e5).toISOString().slice(0,10)})();e.textContent=p==='day'?'Valid on '+dshort(st):'Valid from '+dshort(st)+' to '+dshort(end)}
 $('vgy').oninput=e=>{if(e.target.id==='gq'){GYQ=e.target.value;const pos=e.target.selectionStart;drawGym();const q=$('gq');q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}if(e.target.id==='gs')gymEnd()};
