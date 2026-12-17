@@ -1,4 +1,4 @@
-const { cors, json, bad, sb, ROOMS, roomsView, today, quote, crypto, alertOwner, fd, naira } = require('../lib/core');
+const { cors, json, bad, sb, ROOMS, roomsView, today, quote, crypto, alertOwner, fd, naira, reconcilePayments } = require('../lib/core');
 const { authenticate, logAction, can, capsOf, SHIFT_ROLES } = require('../lib/staff');
 const { missedWelcomes, autoDirty, markDirty } = require('../lib/watch');
 const bar = require('../lib/bar');
@@ -78,7 +78,7 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === 'overview') {
-      await Promise.race([Promise.all([missedWelcomes(), autoDirty()]), new Promise(r => setTimeout(r, 3000))]);
+      await Promise.race([Promise.all([missedWelcomes(), autoDirty(), reconcilePayments()]), new Promise(r => setTimeout(r, 3000))]);
       const now = new Date().toISOString();
       const from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
       const q = cols => `bookings?select=${cols}&check_out=gte.${from}&or=(status.eq.confirmed,and(status.eq.pending,hold_expires_at.gt.${now}))&order=check_in&limit=1000`;

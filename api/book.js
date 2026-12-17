@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
     const info = buildGuestInfo(b); // sex, NIN, address and children: validated here, never trusted from the browser
     const special = buildRequests(b); // only known options and trimmed text are kept
     const q = quote(b.room, b.checkIn, b.checkOut, 'online', String(b.option || '')); // price is always worked out here, never trusted from the browser
-    const hold = parseInt(E.HOLD_MINUTES, 10) || 15;
+    const hold = parseInt(E.HOLD_MINUTES, 10) || 30;
     await sb(`bookings?status=eq.pending&hold_expires_at=lt.${new Date().toISOString()}`, { method: 'PATCH', body: { status: 'expired' } });
 
     const reference = 'PA-' + crypto.randomBytes(8).toString('hex').toUpperCase();
