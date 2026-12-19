@@ -26,6 +26,7 @@ const BASE = 'reference,room,check_in,check_out,nights,guests,guest_name,guest_p
 const HOLD_MIN = 60;   // a front-desk hold lasts 1 hour
 const EXTRA = 'gender,nin,home_address,children,birth_date,city,state,payment_method,recorded_by';
 const PRINT = 'printed_at,printed_by';
+const DISC = 'discount_from,discount_final,discount_by'; // migration-walkin-discount.sql
 const STAY = 'checked_out_at,checked_out_by,late_stay';
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !isNaN(Date.parse(s + 'T00:00:00Z'));
 const ageOn = (dob, ref) => { const d = new Date(dob + 'T00:00:00Z'), r = new Date(ref + 'T00:00:00Z'); let a = r.getUTCFullYear() - d.getUTCFullYear(); if (r.getUTCMonth() < d.getUTCMonth() || (r.getUTCMonth() === d.getUTCMonth() && r.getUTCDate() < d.getUTCDate())) a--; return a; };
@@ -83,7 +84,8 @@ module.exports = async (req, res) => {
       const from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
       const q = cols => `bookings?select=${cols}&check_out=gte.${from}&or=(status.eq.confirmed,and(status.eq.pending,hold_expires_at.gt.${now}))&order=check_in&limit=1000`;
       let tracking = true, stay = true; // columns added by migration-printed.sql / migration-checkout.sql
-      let r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY + ',birthday_on'));   // birthday_on comes from migration-alexa-birthday.sql
+      let r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY + ',birthday_on,' + DISC));
+      if (!r.ok) r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY + ',birthday_on'));   // birthday_on comes from migration-alexa-birthday.sql
       if (!r.ok) r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT + ',' + STAY));
       if (!r.ok) { stay = false; r = await sb(q(BASE + ',' + EXTRA + ',' + PRINT)); }
       if (!r.ok) { tracking = false; r = await sb(q(BASE + ',' + EXTRA)); }
@@ -126,15 +128,25 @@ module.exports = async (req, res) => {
       await sb(`bookings?status=eq.pending&hold_expires_at=lt.${new Date().toISOString()}`, { method: 'PATCH', body: { status: 'expired' } });
       // The customer made up his mind: a front-desk hold on the same apartment and dates is released so the booking can go ahead.
       await sb(`bookings?room=eq.${encodeURIComponent(b.room)}&channel=eq.hold&status=eq.pending&check_in=lt.${b.checkOut}&check_out=gt.${b.checkIn}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'expired' } });
+      // Manual discount: the receptionist types the FINAL stay amount (no percentage). It never waits for approval; the giver is recorded.
+      let disc = null;
+      if (b.discountOn) {
+        const fin = Math.round(Number(b.discountFinal));
+        if (!Number.isFinite(fin) || fin <= 0) throw bad('Please type the final amount the guest will pay for the stay');
+        if (fin >= q.subtotal) throw bad('The discounted amount must be less than the normal price of ' + naira(q.subtotal));
+        disc = { from: q.subtotal, fin };
+      }
+      const total = disc ? disc.fin + q.caution : q.total;
       const reference = 'PA-W-' + crypto.randomBytes(6).toString('hex').toUpperCase();
       const name = first + ' ' + last;
       const row = {
         reference, room: b.room, check_in: b.checkIn, check_out: b.checkOut, nights: q.nights, guests,
         guest_name: name, guest_phone: phone, guest_email: email || 'walk-in@priestlyapartments.com',
-        rate: q.rate, caution: q.caution, total: q.total, status: 'confirmed', paid_at: paid === 'unpaid' ? null : new Date().toISOString(), channel: 'walk-in',
+        rate: q.rate, caution: q.caution, total, status: 'confirmed', paid_at: paid === 'unpaid' ? null : new Date().toISOString(), channel: 'walk-in',
         gender: sex, nin, home_address: address, birth_date: dob, city, state, payment_method: paid, recorded_by: user.name,
-        special_requests: ((q.option ? 'ROOM OPTION: ' + q.option.label + '. ' : '') + 'WALK-IN at reception. Payment: ' + paid + (note ? '. ' + note : '')).slice(0, 500)
+        special_requests: ((q.option ? 'ROOM OPTION: ' + q.option.label + '. ' : '') + 'WALK-IN at reception. Payment: ' + paid + (note ? '. ' + note : '') + (disc ? '. DISCOUNT given by ' + user.name + ': stay ' + naira(disc.from) + ' reduced to ' + naira(disc.fin) : '')).slice(0, 500)
       };
+      if (disc) Object.assign(row, { discount_from: disc.from, discount_final: disc.fin, discount_by: user.name, discount_at: new Date().toISOString() });
       const ins = await sb('bookings', { method: 'POST', prefer: 'return=minimal', body: row });
       if (ins.status === 409) throw bad('Those dates are already booked for this apartment (online or at reception). Please choose other dates.', 409);
       if (ins.status === 400 && JSON.stringify(ins.data || '').match(/column|schema/i)) throw bad(SETUP, 503);
@@ -144,9 +156,10 @@ module.exports = async (req, res) => {
       if (isDate(bdayOn) && bdayOn >= b.checkIn && bdayOn < b.checkOut) {
         try { const pr = await sb(`bookings?reference=eq.${reference}`, { method: 'PATCH', prefer: 'return=minimal', body: { birthday_on: bdayOn, birthday_greeted_on: null } }); if (!pr.ok) bdayOn = ''; } catch (e) { bdayOn = ''; }
       } else bdayOn = '';
-      await logAction(user, 'walk-in booking', `${reference}: ${name}, ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}, ${naira(q.total)}, ${paid}`);
-      await alertOwner(`WALK-IN booked: ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}`, `${name} (${phone}) booked ${ROOMS[b.room].name} from ${fd(b.checkIn)} to ${fd(b.checkOut)} at reception. Recorded by ${user.name}. Payment: ${paid}. Reference ${reference}. Total ${naira(q.total)} incl. caution fee. These dates are now blocked on the website.`);
-      return json(res, 200, { reference, total: q.total, nights: q.nights, birthdayOn: bdayOn || undefined });
+      await logAction(user, 'walk-in booking', `${reference}: ${name}, ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}, ${naira(total)}, ${paid}`);
+      if (disc) await logAction(user, 'discount given', `${reference}: stay ${naira(disc.from)} reduced to ${naira(disc.fin)} (${naira(disc.from - disc.fin)} off) for ${name}`);
+      await alertOwner(`WALK-IN booked: ${ROOMS[b.room].name} ${b.checkIn} to ${b.checkOut}`, `${name} (${phone}) booked ${ROOMS[b.room].name} from ${fd(b.checkIn)} to ${fd(b.checkOut)} at reception. Recorded by ${user.name}. Payment: ${paid}. Reference ${reference}. Total ${naira(total)} incl. caution fee.${disc ? ` DISCOUNT given by ${user.name}: stay price ${naira(disc.from)} reduced to ${naira(disc.fin)} (${naira(disc.from - disc.fin)} off). Not yet approved - please review.` : ''} These dates are now blocked on the website.`);
+      return json(res, 200, { reference, total, nights: q.nights, birthdayOn: bdayOn || undefined });
     }
 
     // Place an apartment on hold for 1 hour (a customer is still deciding). The dates are blocked on the website and at the front desk until it runs out.
@@ -295,7 +308,8 @@ module.exports = async (req, res) => {
     if (b.action === 'card') {
       // everything needed for the printed registration card (online or walk-in). Staff and admin; every print is logged.
       const ref = clean(b.reference, 40);
-      const r = await sb(`bookings?select=${BASE},${EXTRA}&reference=eq.${encodeURIComponent(ref)}&limit=1`);
+      let r = await sb(`bookings?select=${BASE},${EXTRA},${DISC}&reference=eq.${encodeURIComponent(ref)}&limit=1`);
+      if (!r.ok) r = await sb(`bookings?select=${BASE},${EXTRA}&reference=eq.${encodeURIComponent(ref)}&limit=1`);
       const bk = r.ok && r.data && r.data[0];
       if (!bk) throw bad('Booking not found', 404);
       await logAction(user, 'card printed', `${ref}: ${bk.guest_name}`);
